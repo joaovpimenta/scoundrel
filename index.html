@@ -11,7 +11,13 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
 <link rel="manifest" href="./manifest.webmanifest">
 <style>
-* { box-sizing:border-box }
+* {
+  box-sizing:border-box;
+  -webkit-tap-highlight-color:transparent;
+  -webkit-touch-callout:none;
+  -webkit-user-select:none;
+  user-select:none;
+}
 body,p,h1,h2 { margin:0 }
 button { font:inherit; color:inherit; background:none; border:none; cursor:pointer; padding:0; touch-action:manipulation; min-width:44px; min-height:44px }
 button[disabled] { cursor:default }
@@ -77,7 +83,7 @@ html:not([data-compare],[data-bestiary],[data-healing],[data-arsenal]) { backgro
   position:relative;
 }
 .card {
-  display:block; position:absolute; inset:0; width:100%; height:100%; user-select:none; -webkit-touch-callout:none;
+  display:block; position:absolute; inset:0; width:100%; height:100%;
   touch-action:none; cursor:grab; border-radius:7cqw; background:#f9efd7; color:#172d31;
   box-shadow:0 3px 0 #a29476,0 5px 9px #05181870;
 }
