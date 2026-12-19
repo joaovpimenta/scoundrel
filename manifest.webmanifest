@@ -2,7 +2,7 @@
   "name": "Scoundrel",
   "short_name": "Scoundrel",
   "lang": "pt-BR",
-  "description": "Explore a masmorra com um baralho de cartas. Demonstração para um jogador com até nove jogadas.",
+  "description": "Sobreviva às 44 cartas da masmorra. Jogue sozinho, mesmo offline, e retome de onde parou.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

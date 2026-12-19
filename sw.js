@@ -1,15 +1,17 @@
 // Cada montagem do site mantém o próprio cache, mesmo em uma origem compartilhada.
 const root = self.registration.scope
 const prefix = 'scoundrel:' + root + ':'
-const version = prefix + 'v1'
-const files = ['index.html', 'manifest.webmanifest', 'icons/192.png',
+const version = prefix + 'v2'
+const files = ['index.html', 'manifest.webmanifest',
+  'jogo/cartas.mjs', 'jogo/motor.mjs', 'jogo/ajuda.mjs', 'jogo/partida.mjs',
+  'icons/192.png',
   'icons/512.png', 'icons/maskable.png', 'icons/apple-touch-icon.png']
 const assets = new Set(files.map(file => new URL(file, root).href))
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(version).then(cache =>
     cache.addAll([...assets].map(url => new Request(url, {cache:'reload'})))
-  ))
+  ).then(() => self.skipWaiting()))
 })
 
 self.addEventListener('activate', event => {

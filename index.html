@@ -678,7 +678,9 @@ input:disabled { opacity:.45 }
 .rules summary:after { content:'+'; margin-left:auto; font-size:20px }
 .rules details[open] summary:after { content:'−' }
 .rules details p { color:#dbe6dd; font-size:14px }
-.rules .paper { max-height:calc(100cqh - 24px); overflow-y:auto; scrollbar-width:thin; scrollbar-color:#b69862 #13282b }
+.rules .paper { max-height:calc(100cqh - 24px); display:flex; flex-direction:column }
+.rules .manual { overflow-y:auto; scrollbar-width:thin; scrollbar-color:#b69862 #13282b; padding:2px 6px 2px 3px }
+.rules .primary { flex:none }
 .rules .bar { position:sticky; z-index:1; top:-12px; background:#183337; padding-block:8px }
 .rules .paper:has(details[open]) .bar { box-shadow:0 2px 5px #051a1f88 }
 .end .paper { text-align:center; padding:24px var(--edge) }
@@ -702,6 +704,17 @@ input:disabled { opacity:.45 }
   .end .seal { width:46px; height:46px; padding:7px; margin-bottom:6px }
   .end p,.end .totals { margin:6px 0 }
   .end .totals { padding:5px 0 }
+}
+.screen .equipped-card.empty { background:#153037; border:1px dashed #c29b62; color:#dfc688 }
+.equipped-card.empty svg { padding:16% }
+.screen .buttons .go.fatal:enabled { background:linear-gradient(#b94330,#781e20); color:#fff2d4; box-shadow:inset 0 0 0 2px #701c20,0 2px #531717 }
+.go.fatal svg { display:none }
+.go.fatal:enabled::before,.go.fatal:enabled::after { display:none }
+.rules .tips { border-left:2px solid var(--rim); padding-left:12px }
+.rules .tips p { color:var(--dim); font-size:14px; margin-block:5px }
+@container screen (max-width:690px) and (max-height:540px) {
+  .buttons .go.fatal { font: bold 14px Arial }
+  .method:disabled .icon { display:none }
 }
 </style>
 <svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -1187,7 +1200,7 @@ input:disabled { opacity:.45 }
     <button class="utility help" title="Como jogar" aria-label="Como jogar">
       <svg aria-hidden="true"><use href="#book"/></svg>
     </button>
-    <button class="utility reset" title="Reiniciar exemplo" aria-label="Reiniciar exemplo">
+    <button class="utility reset" title="Nova partida" aria-label="Nova partida">
       <svg aria-hidden="true"><use href="#retry"/></svg>
     </button>
   </header>
@@ -1242,18 +1255,22 @@ input:disabled { opacity:.45 }
 <div class="info rules" hidden role="dialog" aria-label="Como jogar">
   <div class="paper">
     <div class="bar"><svg aria-hidden="true"><use href="#book"/></svg><h2>Como jogar</h2><button class="close" aria-label="Fechar ajuda"><svg><use href="#cancel"/></svg></button></div>
-    <p>Escolha 3 das 4 cartas. A que sobrar vai para a próxima sala. Você pode fugir antes da primeira escolha, mas nunca duas vezes seguidas.</p>
+    <section class="manual" tabindex="0" aria-label="Manual e dicas">
+    <strong>Dicas desta sala</strong>
+    <div class="tips"></div>
+    <p>Comece com 20 de vida e sobreviva às 44 cartas. Escolha 3 das 4 cartas. A que sobrar vai para a próxima sala. Você pode fugir antes da primeira escolha, mas nunca duas vezes seguidas. Na última sala, resolva as duas cartas sem fugir.</p>
     <div class="guide"><i data-face="J♠"></i><p><strong>Combater · ♣ ♠</strong>Escolha a arma ou o punho e confira o dano. Soltar o monstro na arma ou na pilha ataca na hora.</p></div>
     <div class="guide"><i data-face="5♦"></i><p><strong>Equipar · ♦</strong>Arraste para o espaço da arma. A nova arma substitui a anterior e limpa a pilha.</p></div>
     <div class="guide"><i data-face="6♥"></i><p><strong>Curar · ♥</strong>Solte na barra de vida. Só a primeira cura da sala vale, até 20 de vida.</p></div>
     <details><summary>Combate e limite da arma</summary>
       <p>Sem arma, você perde a força do monstro em vida. Com arma, subtraia a proteção dela. A espada 5 contra o valete 11 custa 6 de vida.</p>
-      <p>Depois do primeiro abate com a arma, use-a apenas contra monstros de força igual ou menor que o último da pilha. A mão vazia preserva esse limite.</p>
-      <p>Soltar o monstro no botão da arma ou do punho prepara o golpe. Confirme em Atacar. As espadas cruzadas atacam imediatamente com a arma equipada.</p>
+      <p>Depois do primeiro abate com a arma, use-a apenas contra monstros de força menor que o último da pilha. A mão vazia preserva esse limite.</p>
+      <p>Soltar o monstro no botão da arma ou do punho prepara o golpe. Confirme em Atacar. As espadas cruzadas atacam imediatamente com a arma equipada. Golpes fatais sempre pedem confirmação.</p>
     </details>
     <details><summary>Controles, pontos e créditos</summary>
       <p>Arraste para reorganizar a mão ou use Alt + setas. Isso não gasta uma escolha. Use Tab para navegar, Enter para selecionar e Esc para cancelar.</p>
-      <p>Os pontos somam a força vencida. O placar final das regras é calculado separadamente. Este exemplo permite nove jogadas.</p>
+      <p>Durante o jogo, os pontos somam a força dos monstros vencidos. Na vitória, seu placar final é a vida restante. Se terminar com 20 e a última carta for de copas, some o valor dela, mesmo se foi descartada sem cura.</p>
+      <p>Na derrota, desconte de zero a força dos monstros que sobraram na sala e no monte. O monstro do golpe fatal não entra nessa soma.</p>
       <p>Adaptação web não oficial de Scoundrel, jogo criado por Zach Gage e Kurt Bieg. © 2011 Zach Gage e Kurt Bieg.</p>
     </details>
     <details><summary>Bestiário</summary>
@@ -1265,6 +1282,7 @@ input:disabled { opacity:.45 }
       <div class="items provisions"></div>
     </details>
     <details><summary>Armas de ouros</summary><div class="items arsenal"></div></details>
+    </section>
     <button class="primary">Voltar à mesa</button>
   </div>
 </div>
@@ -1302,6 +1320,7 @@ input:disabled { opacity:.45 }
       </section>
     </div>
     <p class="notice" role="status">Ouvir não ativa os efeitos. Os ajustes valem até recarregar a página.</p>
+    <p class="save-status" role="status" hidden></p>
     <div class="app-access">
       <p class="offline" role="status" hidden></p>
       <button class="primary install" aria-label="Instalar Scoundrel" hidden>Instalar</button>
@@ -1313,11 +1332,24 @@ input:disabled { opacity:.45 }
     <svg class="seal" aria-hidden="true"></svg>
     <h2></h2><p></p>
     <div class="totals"><div><b></b>Pontos</div><div><b></b>Abates</div><div><b></b>Sala</div></div>
-    <button class="primary"><svg><use href="#retry"/></svg>Recomeçar</button>
+    <button class="primary"><svg><use href="#retry"/></svg>Nova partida</button>
   </div>
 </div>
 </div>
 <script>
+if(location.protocol==='file:') {
+  const link=document.createElement('a')
+  link.href='https://joaovpimenta.github.io/scoundrel/'+location.hash
+  link.textContent='Abrir Scoundrel no navegador'
+  link.style.cssText='display:block;padding:24px;color:#ffda8c'
+  document.querySelector('.screen').replaceWith(link)
+}
+</script>
+<script type="module">
+import { carta, previa } from './jogo/motor.mjs'
+import { ajuda } from './jogo/ajuda.mjs'
+import { partida, retomar } from './jogo/partida.mjs'
+
 // Um único estado para as três vistas. A escolha de tema é local a cada vista.
 const first = document.querySelector('.screen')
 const isComparison = document.documentElement.hasAttribute('data-compare') || location.hash === '#comparar'
@@ -1380,13 +1412,13 @@ if(isArsenal) {
 const screens = document.querySelectorAll('.screen')
 const suitName = {'♥':'copas','♦':'ouros','♣':'paus','♠':'espadas'}
 const ranks=['2','3','4','5','6','7','8','9','10','J','Q','K','A']
-const value = id => ranks.indexOf(id.slice(0,-1))+2
+const value = id => carta(id).valor
 const monsters={
   '♣': {family:'clubs',names:['Rato','Aranha','Morcego','Víbora','Javali','Lobo','Urso','Ogro','Ciclope','Minotauro','Medusa','Hidra','Dragão']},
   '♠': {family:'spades',names:['Chama','Caveira','Fantasma','Zumbi','Bruxa','Espectro','Gárgula','Vampiro','Golem','Demônio','Banshee','Lich','Ceifador']}
 }
 const monsterName = id => monsters[id.at(-1)].names[value(id)-2]
-const type = id => ({'♥':'Cura','♦':'Arma'}[id.at(-1)] || 'Monstro')
+const type = id => ({pocao:'Cura',arma:'Arma',monstro:'Monstro'})[carta(id)?.tipo]
 const targets = (root, selector) => [...root.querySelectorAll(selector)]
 function classicArt(rank, suit) {
   if (rank === 'A') return '<text x="50" y="91" font-size="62">'+suit+'</text>'
@@ -1668,97 +1700,136 @@ document.addEventListener('visibilitychange',()=>{
 })
 updatePrefs()
 
-// Recorte de três turnos, sem gravação. A fila contém só as cartas visíveis neste estudo.
-function initial() {
-  return {
-    life:13, weapon:'5♦', pile:['Q♣'], points:12, kills:1, spent:false,
-    room:2, slots:['J♠','6♥','8♦','4♣'], left:37, moves:0, ran:false,
-    queue:['10♣','9♠','8♣','7♠','6♣','5♠','7♥','3♠','4♦','2♣','3♥','9♦','2♠','4♥','5♣','3♦','8♥','7♣','10♥','2♦','9♣','6♦','5♥','10♠','9♥','8♠']
+// As galerias e a comparação não devem substituir o jogo do aparelho.
+const storageKey = 'scoundrel:partida:v1'
+const interactive = !isComparison && !isArsenal && !isBestiary && !isHealing
+let saved = null, storageWarning = ''
+function startGame() {
+  if (!interactive) return partida()
+  try {
+    saved = localStorage.getItem(storageKey)
+    if (saved !== null) return retomar(saved)
+  } catch {
+    storageWarning = saved === null ? 'Partida apenas nesta aba.' :
+      'Não foi possível ler a partida salva. Use Nova partida para substituí-la.'
+  }
+  return partida()
+}
+let game = startGame()
+let state = game.mesa(), pick = null, armed = false
+const ended = () => state.fase !== 'jogando'
+const canFlee = () => previa(state,{acao:'fugir',revisao:state.revisao}).ok
+const canStrike = id => previa(state,{acao:'comArma',carta:id,revisao:state.revisao}).ok
+function limitLabel(weapon,limit) {
+  if(!weapon) return 'Sem arma'
+  if(limit===1) return 'Esgotada'
+  return limit===null?'Livre':'Até '+limit
+}
+function save() {
+  if(!interactive || storageWarning) return
+  try {
+    if(localStorage.getItem(storageKey)!==saved) {
+      storageWarning='Outra aba mudou a partida. Recarregue para continuar.'
+    } else {
+      const next=game.salvar()
+      localStorage.setItem(storageKey,next)
+      saved=next
+    }
+  } catch {
+    storageWarning='Partida apenas nesta aba.'
   }
 }
-let state=initial(), pick='J♠', armed=true
-const limit = () => state.pile.length ? value(state.pile.at(-1)) : 14
-const ended = () => state.life === 0 || state.moves === 9
-const canFlee = () => !ended() && !state.ran && state.moves%3===0
-function prepare(id, useWeapon=true) {
-  if (ended()) return
+if(interactive && saved===null) save()
+window.addEventListener('storage',event=>{
+  if(interactive && (event.key===storageKey || event.key===null) && event.newValue!==saved) {
+    // Não aplicar na nova sala um gesto que começou na anterior.
+    location.reload()
+  }
+})
+function prepare(id,useWeapon=true) {
+  if(ended()) return
   pick=id
-  armed=state.slots.includes(id) && id && useWeapon && value(id)<=limit()
+  armed=Boolean(id && useWeapon && canStrike(id))
   draw()
 }
-function preview(id=pick, useWeapon=armed) {
+function preview(id=pick,useWeapon=armed) {
   if(!id || ended()) return null
-  if(id==='flee') return {escape:true}
   const kind=type(id)
-  const damage=kind==='Monstro' ? Math.max(0,value(id)-(useWeapon?value(state.weapon):0)) : 0
-  const heal=kind==='Cura' && !state.spent ? Math.min(20-state.life,value(id)) : 0
-  const life=Math.max(0,state.life-damage+heal)
-  const gain=kind==='Monstro' && life>0 ? value(id) : 0
-  return {kind,damage,heal,life,gain}
+  const acao=id==='flee'?'fugir':kind==='Arma'?'equipar':
+    kind==='Cura'?(state.pocaoUsada?'descartar':'beber'):useWeapon?'comArma':'semArma'
+  const command={acao,revisao:state.revisao}
+  if(acao!=='fugir') command.carta=id
+  const {ok,efeito}=previa(state,command)
+  if(!ok) return null
+  if(acao==='fugir') return {command,escape:true}
+  return {command,kind,damage:efeito.dano,heal:efeito.cura,life:efeito.vida,
+    limit:efeito.limite,bonus:efeito.bonus,gain:kind==='Monstro' && efeito.vida>0 ? value(id):0}
 }
-function execute() {
-  if(ended()) { reset(); return }
+function execute(direct=false) {
   const result=preview()
   if(!result) return
-  const discarded=result.kind==='Cura' && state.spent
-  if(result.escape) {
-    if(!canFlee()) return
-    state.slots.fill(null)
-    state.left+=4
-    state.ran=true
-  } else {
-    state.life=result.life
-    if(result.kind==='Arma') {
-      state.weapon=pick
-      state.pile=[]
-    } else if(result.kind==='Cura') state.spent=true
-    else if(result.gain) {
-      state.kills++
-      state.points+=result.gain
-      if(armed) state.pile.push(pick)
-    }
-    state.slots[state.slots.indexOf(pick)]=null
-    state.moves++
-    state.ran=false
-  }
-  if(result.escape) sound('flee')
-  else if(result.kind==='Monstro') sound(pick,false,{strike:armed?state.weapon:'fist',defeat:!state.life})
-  else sound(discarded?'discard':pick)
-  vibrate(result.damage ? [35,35,30] : 18)
-  if(!ended() && state.moves%3===0) {
-    state.room++
-    state.spent=false
-    state.slots=state.slots.map(card=>{
-      if(card) return card
-      state.left--
-      return state.queue.shift()
-    })
-  }
+  // Um golpe fatal exige confirmação mesmo nos atalhos de ataque imediato.
+  if(direct && result.life===0) { draw(); return }
+  const resolved=game.jogar(result.command)
+  if(!resolved.ok) return
   const played=pick
+  const discarded=result.command.acao==='descartar'
+  state=game.mesa()
   pick=null
+  save()
   draw()
+  if(state.fase==='vitoria') sound('victory')
+  else if(result.escape) sound('flee')
+  else if(result.kind==='Monstro') sound(played,false,{strike:armed?state.arma:'fist',defeat:!state.vida})
+  else sound(discarded?'discard':played)
+  vibrate(result.damage ? [35,35,30] : 18)
+  if(ended()) return
   for(const screen of screens) {
-    if(result.gain && armed) {
-      screen.querySelector('.corner:last-child').classList.add('landed')
-      if(!ended()) screen.querySelector('.outcome').innerHTML='<div><b>'+played+' na pilha</b><span>'+result.damage+' de dano · +'+result.gain+' pts</span></div>'
-    } else if(result.kind==='Cura' && !ended()) {
+    const outcome=screen.querySelector('.outcome')
+    let title,detail
+    if(result.gain) {
+      if(armed) screen.querySelector('.corner:last-child').classList.add('landed')
+      title=played+(armed?' na pilha':' derrotado')
+      detail=result.damage+' de dano · +'+result.gain+' pts'
+    } else if(result.kind==='Cura') {
       const effect=discarded?'Sem cura':result.heal?'+'+result.heal+' de vida':'Vida cheia'
-      screen.querySelector('.outcome').innerHTML='<div class="'+(result.heal?'healing':'')+'"><b>'+healingLabel(screen,played)+' · '+effect+'</b><span>Vida '+state.life+'/20</span></div>'
+      title=healingLabel(screen,played)+' · '+effect
+      detail='Vida '+state.vida+'/20'
+    } else if(result.escape) {
+      title='Fuga concluída'
+      detail='Enfrente esta sala.'
+    } else {
+      title=weaponName(played)+' · '+played
+      detail='Proteção '+value(played)+' · Sem limite'
+    }
+    outcome.innerHTML='<div class="'+(result.heal?'healing':'')+'"><b>'+title+'</b><span>'+detail+'</span></div>'
+    if(resolved.eventos[1]?.acao==='abrirSala') {
+      outcome.innerHTML+='<div class="after"><b>'+(state.final?'Última sala':'Sala '+state.numero)+'</b></div>'
     }
   }
 }
-function reset() { state=initial(); prepare('J♠') }
+function reset() {
+  if(!ended() && !confirm(storageWarning && saved!==null
+    ? 'Substituir os dados salvos por uma nova partida?'
+    : 'Abandonar esta partida e embaralhar as 44 cartas?')) return
+  game=partida()
+  state=game.mesa()
+  storageWarning=''
+  save()
+  prepare(null)
+}
 function icon(name) {
   return '<svg class="icon" aria-hidden="true"><use href="#'+name+'"/></svg>'
 }
 function combatChoice(id,withWeapon,blocked=false) {
-  const {damage}=preview(id,withWeapon)
-  const name=weaponName(state.weapon)
-  const weaponTitle=name.length>7?'<span class="long">'+name+'</span><span class="compact">'+state.weapon+'</span>':name
+  if(withWeapon && !state.arma) return 'Sem arma'
+  const damage=preview(id,withWeapon)?.damage
+  const name=state.arma?weaponName(state.arma):''
+  const weaponTitle=name.length>7?'<span class="long">'+name+'</span><span class="compact">'+state.arma+'</span>':name
   const title=withWeapon?weaponTitle:'Mão vazia'
-  const cost=blocked?'Até '+limit():damage?
+  const cost=blocked?limitLabel(state.arma,state.limite):damage?
     '−'+damage+'<svg role="img" aria-label="de vida"><use href="#heart"/></svg>':'Sem dano'
-  return icon(withWeapon?weaponIcon(state.weapon):'fist')+'<span class="choice"><b>'+title+
+  return icon(withWeapon?weaponIcon(state.arma):'fist')+'<span class="choice"><b>'+title+
     '</b><span class="cost'+(!damage&&!blocked?' safe':'')+'">'+cost+'</span></span>'
 }
 // Um arraste pode atualizar a prévia sem alterar a seleção confirmada.
@@ -1766,7 +1837,7 @@ function displayPlan(screen,id=pick,useWeapon=armed) {
   const el=s=>screen.querySelector(s)
   const plan=preview(id,useWeapon)
   const monster=plan?.kind==='Monstro'
-  const blocked=monster && value(id)>limit()
+  const blocked=monster && !canStrike(id)
   const dragging=Boolean(drag?.ghost)
   const weapon=el('.armed'), bare=el('.unarmed')
   const label=(top,bottom)=>'<b>'+top+'</b><span>'+bottom+'</span>'
@@ -1779,41 +1850,42 @@ function displayPlan(screen,id=pick,useWeapon=armed) {
   el('.clear').disabled=!plan
   el('.go').disabled=dragging || (!plan && !ended())
   const action=ended()?['retry','Recomeçar']:!plan?['','Confirmar']:
-    plan.escape?['leave','Fugir da sala']:monster?[useWeapon?'strike':'fist','Atacar']:
-    plan.kind==='Arma'?['strike','Equipar']:state.spent?['deck','Descartar']:['heart',healingVerb(screen,id)]
+    plan.escape?['leave','Fugir da sala']:plan.life===0?['skull','Confirmar derrota']:monster?[useWeapon?'strike':'fist','Atacar']:
+    plan.kind==='Arma'?['strike','Equipar']:state.pocaoUsada?['deck','Descartar']:['heart',healingVerb(screen,id)]
+  el('.go').classList.toggle('fatal',plan?.life===0)
   el('.go').innerHTML=(action[0]?icon(action[0]):'')+action[1]
   let effect, after=''
   if(ended()) {
-    weapon.innerHTML=state.life?'Fim do exemplo':'Derrota'
-    effect=label(state.points+' pts',state.kills+' abates')
-    after=label('Vida '+state.life,'Sala '+state.room)
+    weapon.innerHTML=state.vida?'Vitória':'Derrota'
+    effect=label(state.progresso.forca+' pts',state.progresso.abates+' abates')
+    after=label('Vida '+state.vida,'Sala '+state.numero)
   } else if(!plan) {
     weapon.innerHTML='Arraste ou escolha uma carta'
-    effect=label('Preparar jogada','Confira o efeito antes de executar.')
+    effect=storageWarning?label('Jogo sem salvar','Confira as configurações.'):label(state.final?'Última sala':'Preparar jogada',state.final?'Resolva as cartas restantes.':'Veja as dicas no livro de ajuda.')
   } else if(plan.escape) {
     weapon.innerHTML='Fugir desta sala?'
-    effect=label('4 cartas ao fundo','A próxima sala será obrigatória.')
+    effect=label(state.sala.join(' · '),'Ao fundo nesta ordem. Sem nova fuga.')
   } else {
-    const life='Vida '+state.life+' → '+plan.life
+    const life='Vida '+state.vida+' → '+plan.life
     if(monster) {
       const foe=screen.classList.contains('classic')?id:monsterName(id)
       weapon.innerHTML=combatChoice(id,true,blocked)
       bare.innerHTML=combatChoice(id,false)
       if(useWeapon===null) {
-        effect=label(foe+' · Força '+value(id),blocked?'Acima do limite da arma':'Escolha como atacar')
+        effect=label(foe+' · Força '+value(id),blocked?(state.arma?'Acima do limite da arma':'Equipe uma arma'):'Escolha como atacar')
       } else {
         effect=label(foe+' · '+(plan.life?plan.damage+' de dano':'Derrota'),life)
-        after=label('+'+plan.gain+' pts',plan.life ? (useWeapon?'Limite → '+value(id):'Limite '+limit()) : 'Vida esgotada')
+        after=label('+'+plan.gain+' pts',plan.life ? limitLabel(state.arma,plan.limit) : 'Vida esgotada')
       }
     } else if(plan.kind==='Cura') {
       const item=healingLabel(screen,id)
-      const action=state.spent?'Descartar '+id+' sem cura':healingVerb(screen,id)+' '+item.toLowerCase()
+      const action=state.pocaoUsada?'Descartar '+id+' sem cura':healingVerb(screen,id)+' '+item.toLowerCase()
       weapon.innerHTML=icon(healingIcon(id))+action
-      effect=label(plan.heal?'Cura +'+plan.heal:state.spent?'Sem cura':'Vida cheia',life)
-      after=label('Cura',state.spent?'Já usada':'Uma por sala')
+      effect=label(plan.heal?'Cura +'+plan.heal:state.pocaoUsada?'Sem cura':'Vida cheia',life)
+      after=plan.bonus?label('Bônus','+'+plan.bonus+' pts'):label('Cura',state.pocaoUsada?'Já usada':'Uma por sala')
     } else {
       weapon.innerHTML=icon(weaponIcon(id))+'Equipar '+weaponName(id)+' · '+id
-      effect=label(state.weapon+' → '+id,'Descarta a pilha')
+      effect=state.arma?label(state.arma+' → '+id,'Descarta a pilha'):label('Proteção '+value(id),'Primeira arma')
       after=label('Nova arma','Sem limite')
     }
   }
@@ -1821,7 +1893,18 @@ function displayPlan(screen,id=pick,useWeapon=armed) {
 }
 function drawGear(gear,weapon,pile,classic) {
   const el=s=>gear.querySelector(s)
-  const name=weaponName(weapon)
+  const name=weapon?weaponName(weapon):'Sem arma'
+  el('.stack').replaceChildren()
+  el('.limit').textContent=weapon?limitLabel(weapon,state.limite):'—'
+  el('.equipped-card').classList.toggle('empty',!weapon)
+  if(!weapon) {
+    el('.equip').setAttribute('aria-label','Espaço para equipar uma arma')
+    el('.attack').title='Equipe uma arma para atacar'
+    el('.attack').setAttribute('aria-label',el('.attack').title)
+    el('.equipped-card').title='Solte uma carta de ouros aqui'
+    el('.equipped-card').innerHTML=icon('strike')
+    return
+  }
   el('.equip').setAttribute('aria-label',name+', '+value(weapon)+' de ouros')
   el('.equipped-card').title=name+' · '+weapon
   el('.attack').title='Atacar com '+name.toLowerCase()+' · '+weapon
@@ -1831,7 +1914,6 @@ function drawGear(gear,weapon,pile,classic) {
   el('.equipped-card').innerHTML='<svg viewBox="0 0 100 140" aria-hidden="true" fill="currentColor" text-anchor="middle">'+
     '<text x="50" y="40" font-size="42" font-family="Georgia,serif" font-weight="bold">'+weapon+'</text>'+art+'</svg>'
   const stack=el('.stack')
-  el('.limit').textContent=pile.length?'Até '+value(pile.at(-1)):'Livre'
   stack.innerHTML=pile.map(id=>{
     const suit=id.at(-1)
     const name=monsterName(id)+', '+id.slice(0,-1)+' de '+suitName[suit]
@@ -1845,24 +1927,30 @@ function draw() {
     const classic=screen.classList.contains('classic')
     targets(screen,'[data-theme]').forEach(b=>b.setAttribute('aria-pressed',classic===(b.dataset.theme==='classic')))
     targets(screen,'[data-bg]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.bg===(screen.dataset.felt||'teal')))
-    el('.life').textContent=state.life+'/20'
-    el('.life').setAttribute('aria-label',state.life+' de 20 de vida')
-    el('.meter i').style.width=state.life*5+'%'
-    el('.points').textContent=state.points+' pts'
-    el('.kills').textContent=state.kills+'/26 abates'
-    el('.left').textContent=state.left
-    el('.heal').textContent=state.spent?'Usada':'Livre'
-    el('h2').textContent='Sala '+state.room
-    const n=3-state.moves%3
-    el('.heading p').textContent=ended()?'Exemplo encerrado':'Escolha '+n+(n===1?' carta':' cartas')
+    el('.life').textContent=state.vida+'/20'
+    el('.life').setAttribute('aria-label',state.vida+' de 20 de vida')
+    el('.meter i').style.width=state.vida*5+'%'
+    el('.points').textContent=state.progresso.forca+' pts'
+    el('.kills').textContent=state.progresso.abates+'/26 abates'
+    el('.left').textContent=state.monte
+    el('.heal').textContent=state.pocaoUsada?'Usada':'Livre'
+    el('h2').textContent='Sala '+state.numero
+    const n=state.restantes
+    el('.heading p').textContent=ended()?'Fim de jogo':state.final?'Última sala':'Escolha '+n+(n===1?' carta':' cartas')
+    el('.steps').hidden=state.final
+    el('.save-status').hidden=!storageWarning
+    el('.save-status').textContent=storageWarning
     targets(screen,'.steps i').forEach((step,i)=>step.classList.toggle('spent',i>=n))
     const end=el('.end')
     if(ended() && end.hidden) {
       const focusResult=!isComparison || screen.contains(document.activeElement)
-      el('.end .seal').innerHTML='<use href="#'+(state.life?'cup':'skull')+'"/>'
-      el('.end h2').textContent=state.life?'Fim do exemplo':'Derrota'
-      el('.end p').textContent=state.life?'Você concluiu as nove jogadas com '+state.life+' de vida.':'Sua vida chegou a zero.'
-      targets(end,'.totals b').forEach((b,i)=>b.textContent=[state.points,state.kills,state.room][i])
+      el('.end .seal').innerHTML='<use href="#'+(state.vida?'cup':'skull')+'"/>'
+      el('.end h2').textContent=state.vida?'Vitória':'Derrota'
+      const {bonus,penalidade,pontos}=state.placar
+      el('.end p').textContent=state.vida
+        ? 'Masmorra superada! '+state.vida+' de vida'+(bonus?' + '+bonus+' de bônus pela última cura.':'.')
+        : 'Vida esgotada. Os monstros restantes somam '+penalidade+' de força.'
+      targets(end,'.totals b').forEach((b,i)=>b.textContent=[pontos,state.progresso.abates,state.numero][i])
       el('.settings').hidden=el('.rules').hidden=true
       end.hidden=false
       el('.board').inert=true
@@ -1872,10 +1960,11 @@ function draw() {
       el('.board').inert=false
     }
     el('.escape').disabled=!canFlee()
+    el('.escape').title=ajuda(state).fuga.descricao
     el('.escape span').textContent=canFlee()?'Fugir':'Sem fuga'
-    drawGear(el('.gear'),state.weapon,state.pile,classic)
+    drawGear(el('.gear'),state.arma,state.pilha,classic)
     targets(screen,'.slot').forEach((slot,index)=>{
-      const id=state.slots[index]
+      const id=state.sala[index]
       if(!id) { slot.replaceChildren(); return }
       let card=slot.firstElementChild
       if(card?.dataset.id!==id) {
@@ -1899,15 +1988,17 @@ function draw() {
 }
 // A ordem é comum às três vistas. Mover uma carta nunca gasta uma escolha.
 function reorder(screen,id,to) {
-  const from=state.slots.indexOf(id)
-  if(ended() || from<0 || to===from || to<0 || to>=state.slots.length) return
-  if(state.slots[to]===null) {
-    state.slots[from]=null
-    state.slots[to]=id
+  const from=state.sala.indexOf(id)
+  if(ended() || from<0 || to===from || to<0 || to>=state.sala.length) return
+  if(state.sala[to]===null) {
+    state.sala[from]=null
+    state.sala[to]=id
   } else {
-    state.slots.splice(from,1)
-    state.slots.splice(to,0,id)
+    state.sala.splice(from,1)
+    state.sala.splice(to,0,id)
   }
+  game.organizar(state.sala)
+  save()
   draw()
   targets(screen,'.slot')[to].firstElementChild.focus({preventScroll:true})
 }
@@ -1920,30 +2011,30 @@ function healingPreview(screen,id,target) {
   const {heal,life}=preview(id)
   target.style.setProperty('--healing',heal*5+'%')
   target.classList.toggle('empty-heal',!heal)
-  target.querySelector('.life').textContent=state.life+'→'+life
-  const message=state.spent?'Cura já usada':heal?'Cura +'+heal:'Vida cheia'
-  const detail=state.spent?'Solte para descartar sem cura':heal?
-    'Solte para '+healingVerb(screen,id).toLowerCase()+' · Vida '+state.life+' → '+life:'Solte para usar sem cura'
+  target.querySelector('.life').textContent=state.vida+'→'+life
+  const message=state.pocaoUsada?'Cura já usada':heal?'Cura +'+heal:'Vida cheia'
+  const detail=state.pocaoUsada?'Solte para descartar sem cura':heal?
+    'Solte para '+healingVerb(screen,id).toLowerCase()+' · Vida '+state.vida+' → '+life:'Solte para usar sem cura'
   screen.querySelector('.outcome').innerHTML='<div class="'+(heal?'healing':'')+'"><b>'+message+'</b><span>'+detail+'</span></div>'
 }
 function blockedReason(id,target) {
   if(type(id)==='Arma' && target.classList.contains('pile')) return 'Solte na arma à esquerda'
   if(type(id)==='Cura') return 'Solte na barra de vida'
-  if(type(id)==='Monstro' && value(id)>limit()) return 'Força '+value(id)+' · Limite '+limit()
+  if(type(id)==='Monstro' && !canStrike(id)) return state.arma?'Força '+value(id)+' · '+limitLabel(state.arma,state.limite):'Equipe uma arma primeiro'
   return ''
 }
 function weaponPreview(screen,id,target) {
   const reason=blockedReason(id,target)
   const plan=preview(id,true)
-  const message=reason || (plan.kind==='Arma'?'Trocar '+state.weapon+' por '+id:
+  const message=reason || (plan.kind==='Arma'?(state.arma?'Trocar '+state.arma+' por '+id:'Equipar '+id):
     id+' · '+plan.damage+' de dano')
-  const detail=reason?'Jogada bloqueada':plan.kind==='Arma'?'Solte para trocar e descartar a pilha':
-    'Solte para atacar · Vida '+state.life+' → '+plan.life+(plan.life?'':' · Derrota')
+  const detail=reason?'Jogada bloqueada':plan.kind==='Arma'?(state.arma?'Solte para trocar e descartar a pilha':'Solte para equipar'):
+    plan.life?'Solte para atacar · Vida '+state.vida+' → '+plan.life:'Golpe fatal · Solte para revisar'
   screen.querySelector('.outcome').innerHTML='<div class="'+(reason||plan.life===0?'danger':'')+
     '"><b>'+message+'</b><span>'+detail+'</span></div>'
 }
 function drop(screen,id,target) {
-  if(!target || ended() || !state.slots.includes(id)) return
+  if(!target || ended() || !state.sala.includes(id)) return
   if(target.classList.contains('slot')) {
     reorder(screen,id,targets(screen,'.slot').indexOf(target))
   } else if(target.classList.contains('health')) {
@@ -1956,8 +2047,8 @@ function drop(screen,id,target) {
     if(blockedReason(id,target)) { weaponPreview(screen,id,target); return }
     pick=id
     armed=true
-    execute()
-  } else if(target.matches('.armed') && type(id)==='Monstro' && value(id)>limit()) {
+    execute(true)
+  } else if(target.matches('.armed') && type(id)==='Monstro' && !canStrike(id)) {
     weaponPreview(screen,id,target)
   } else {
     prepare(id,!target.classList.contains('unarmed'))
@@ -1970,7 +2061,7 @@ function clearTarget() {
   drag.target.classList.remove('target','blocked','empty-heal')
   if(drag.target.classList.contains('health')) {
     drag.target.style.removeProperty('--healing')
-    drag.target.querySelector('.life').textContent=state.life+'/20'
+    drag.target.querySelector('.life').textContent=state.vida+'/20'
     drag.ghost.classList.remove('over-life')
   }
   drag.ghost.classList.remove('over-method')
@@ -1999,7 +2090,7 @@ function bindCard(card,screen,id) {
     const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-columns,ArrowDown:columns}[e.key]
     if(!step) return
     e.preventDefault()
-    reorder(screen,id,state.slots.indexOf(id)+step)
+    reorder(screen,id,state.sala.indexOf(id)+step)
   }
   card.onpointerdown=e=>{
     if(e.button!==0 || !e.isPrimary || drag || ended()) return
@@ -2095,7 +2186,10 @@ for(const screen of screens) {
     const caller=el(kind==='rules'?'.help':'.open-settings')
     const next=open ? panel.querySelector('button') : caller
     next.focus({preventScroll:true})
-    if(open) panel.querySelector('.paper').scrollTop=panel.scrollTop=0
+    if(open) {
+      panel.scrollTop=0
+      if(kind==='rules') el('.manual').scrollTop=0
+    }
   }
   for(const cell of targets(screen,'[data-face]')) {
     cell.innerHTML=face(cell.dataset.face,false)
@@ -2106,7 +2200,19 @@ for(const screen of screens) {
   book.parentElement.ontoggle=()=>{
     if(book.parentElement.open && !book.childElementCount) showBestiary(book)
   }
-  el('.help').onclick=()=>dialog('rules',true)
+  el('.help').onclick=()=>{
+    const info=ajuda(state,pick)
+    const tips=el('.tips')
+    tips.replaceChildren()
+    const messages=[info.orientacao, ...info.opcoes.map(o=>o.rotulo+' · '+o.descricao),
+      ...info.dicas, info.fuga.descricao]
+    for(const message of messages) {
+      const p=document.createElement('p')
+      p.textContent=message
+      tips.append(p)
+    }
+    dialog('rules',true)
+  }
   for(const b of targets(screen,'.rules button')) b.onclick=()=>dialog('rules',false)
   el('.end button').onclick=()=>{
     reset()
@@ -2124,8 +2230,8 @@ for(const screen of screens) {
   el('.clear').onclick=()=>prepare(null)
   el('.armed').onclick=()=>prepare(pick)
   el('.unarmed').onclick=()=>prepare(pick,false)
-  el('.attack').onclick=execute
-  el('.go').onclick=execute
+  el('.attack').onclick=()=>execute(true)
+  el('.go').onclick=()=>execute()
   screen.onkeydown=e=>{
     if(e.key==='Escape') {
       if(drag) { cancelDrag(); return }
@@ -2188,7 +2294,7 @@ for(const gallery of document.querySelectorAll('.items')) {
 draw()
 </script>
 <script>
-// Arquivos locais e prévias incorporadas continuam funcionando como uma mesa comum.
+// Registrar a versão offline somente na página aberta diretamente em uma origem segura.
 if (window === window.top && window.isSecureContext && /^https?:$/.test(location.protocol)
     && 'serviceWorker' in navigator) {
   function offlineStatus(message) {
