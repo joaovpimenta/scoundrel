@@ -19,10 +19,18 @@ function ordenar(estado, sala) {
 // O motor produz novos estados sem alterar os anteriores. Em memória, basta
 // andar entre eles. No navegador, gravamos só as ações e a posição atual.
 export function partida(ordem = embaralhar()) {
+  return criarPartida(ordem)
+}
+
+function criarPartida(ordem, registro) {
   const estados = [iniciar(ordem)]
   const inicial = [...ordem]
   const jogadas = []
   let posicao = 0
+
+  function naSalaAtual(indice) {
+    return estados[indice]?.numero === estados[posicao].numero
+  }
 
   function registrar(passo, estado) {
     // Só uma mudança aceita substitui as ações desfeitas.
@@ -33,20 +41,20 @@ export function partida(ordem = embaralhar()) {
     posicao++
   }
 
-  return {
+  const jogo = {
     mesa: () => mesa(estados[posicao]),
     salvar: () => JSON.stringify({
-      versao: 2, ordem: inicial, jogadas, posicao, sala: estados[posicao].sala,
+      versao: 3, ordem: inicial, jogadas, posicao, sala: estados[posicao].sala,
     }),
-    get podeDesfazer() { return posicao > 0 },
-    get podeRefazer() { return posicao < jogadas.length },
+    get podeDesfazer() { return naSalaAtual(posicao - 1) },
+    get podeRefazer() { return naSalaAtual(posicao + 1) },
     desfazer() {
-      if (!posicao) return false
+      if (!jogo.podeDesfazer) return false
       posicao--
       return true
     },
     refazer() {
-      if (posicao === jogadas.length) return false
+      if (!jogo.podeRefazer) return false
       posicao++
       return true
     },
@@ -54,6 +62,7 @@ export function partida(ordem = embaralhar()) {
       const atual = estados[posicao]
       if (mesmaSala(sala, atual.sala)) return false
       if (atual.fase !== 'jogando') throw new Error('A partida terminou')
+      if (mesa(atual).podeAvancar) throw new Error('A sala já foi concluída')
       const novo = ordenar(atual, sala)
       registrar({ acao: 'organizar', sala: novo.sala }, novo)
       return true
@@ -66,37 +75,51 @@ export function partida(ordem = embaralhar()) {
       return { ok: true, eventos: resultado.eventos }
     },
   }
+  if (registro) {
+    // Validar toda a sequência antes de restaurar a posição salva. Nas versões
+    // antigas a terceira escolha incluía a compra da sala seguinte.
+    const { versao, sala } = registro
+    let posicaoSalva = 0
+    function reproduzir(acao, carta) {
+      const resultado = jogo.jogar({ revisao: estados[posicao].revisao, acao, carta })
+      if (!resultado.ok) throw new Error(resultado.motivo)
+    }
+    for (const [i, passo] of registro.jogadas.entries()) {
+      if (versao === 1) jogo.organizar(passo.sala)
+      if (versao >= 2 && passo.acao === 'organizar') {
+        if (!jogo.organizar(passo.sala)) throw new Error('Movimento inválido')
+      } else {
+        if (versao < 3 && passo.acao === 'avancar') throw new Error('Partida incompatível')
+        reproduzir(passo.acao, passo.carta)
+        if (versao < 3 && jogo.mesa().podeAvancar) reproduzir('avancar')
+      }
+      if (i + 1 === registro.posicao) posicaoSalva = posicao
+    }
+    if (versao === 1) {
+      jogo.organizar(sala)
+    } else {
+      posicao = posicaoSalva
+      if (!mesmaSala(sala, estados[posicao].sala)) throw new Error('Sala incompatível com o histórico')
+      // Uma gravação antiga pode incluir uma fuga ou passagem desfeita.
+      const limite = estados.findIndex((_, i) => i > posicao && !naSalaAtual(i))
+      if (limite !== -1) {
+        if (versao === 3) throw new Error('Histórico de outra sala')
+        estados.length = limite
+        jogadas.length = limite - 1
+      }
+    }
+  }
+  return jogo
 }
 
 export function retomar(texto) {
-  const { versao, ordem, jogadas, posicao, sala } = JSON.parse(texto)
-  if (![1, 2].includes(versao) || !Array.isArray(ordem) || !Array.isArray(jogadas)) {
+  const registro = JSON.parse(texto)
+  const { versao, ordem, jogadas, posicao } = registro
+  if (![1, 2, 3].includes(versao) || !Array.isArray(ordem) || !Array.isArray(jogadas)) {
     throw new Error('Partida incompatível')
   }
-  if (versao === 2 && (!Number.isInteger(posicao) || posicao < 0 || posicao > jogadas.length)) {
+  if (versao >= 2 && (!Number.isInteger(posicao) || posicao < 0 || posicao > jogadas.length)) {
     throw new Error('Posição inválida')
   }
-  const jogo = partida(ordem)
-  let revisao = 0
-  for (const passo of jogadas) {
-    // A versão 1 guardava as posições antes de cada escolha.
-    if (versao === 1) jogo.organizar(passo.sala)
-    else if (passo.acao === 'organizar') {
-      if (!jogo.organizar(passo.sala)) throw new Error('Movimento inválido')
-      continue
-    }
-    // No máximo 44 escolhas e 14 fugas. Mover cartas não gasta uma escolha.
-    if (revisao >= 58) throw new Error('Partida incompatível')
-    const resultado = jogo.jogar({ revisao, acao: passo.acao, carta: passo.carta })
-    if (!resultado.ok) throw new Error(resultado.motivo)
-    revisao++
-  }
-  if (versao === 1) {
-    jogo.organizar(sala)
-  } else {
-    // Validar também as ações que ainda podem ser refeitas.
-    for (let i = jogadas.length; i > posicao; i--) jogo.desfazer()
-    if (!mesmaSala(sala, jogo.mesa().sala)) throw new Error('Sala incompatível com o histórico')
-  }
-  return jogo
+  return criarPartida(ordem, registro)
 }

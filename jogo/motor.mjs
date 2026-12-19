@@ -45,13 +45,17 @@ function limiteDaPilha(pilha) {
   return pilha.length ? carta(pilha.at(-1)).valor - 1 : null
 }
 
+function salaConcluida(estado) {
+  return estado.fase === 'jogando' && !estado.final && estado.resolvidas === 3
+}
+
 export function mesa(estado) {
   const { revisao, fase, vida, numero, sala, monte, descarte, arma, pilha,
     resolvidas, pocaoUsada, fugiu, final } = estado
   return {
     revisao, fase, vida, numero, sala: [...sala], monte: monte.length, descarte: descarte.length,
     arma, pilha: [...pilha], limite: limiteDaPilha(pilha),
-    resolvidas, pocaoUsada, fugiu, final,
+    resolvidas, pocaoUsada, fugiu, final, podeAvancar: salaConcluida(estado),
     restantes: fase !== 'jogando' ? 0 : final ? sala.filter(Boolean).length : 3 - resolvidas,
     progresso: progresso(estado), placar: placar(estado),
   }
@@ -72,6 +76,14 @@ export function previa(estado, comando) {
   if (estado.fase !== 'jogando') return bloquear('encerrada', 'A partida terminou.')
   if (comando?.revisao !== estado.revisao) return bloquear('revisao', 'A mesa mudou. Escolha de novo.')
   const { acao, carta: id } = comando
+  if (acao === 'avancar' && id === undefined) {
+    return salaConcluida(estado)
+      ? { ok: true, efeito: { acao } }
+      : bloquear('sem_passagem', 'Complete as três escolhas de uma sala comum para avançar.')
+  }
+  if (salaConcluida(estado)) {
+    return bloquear('sala_concluida', 'Abra a próxima sala ou desfaça a última jogada.')
+  }
   if (acao === 'fugir' && id === undefined) return preverFuga(estado)
   const alvo = carta(id)
   if (!alvo || !estado.sala.includes(id)) return bloquear('ausente', 'Escolha uma carta aberta na sala.')
@@ -134,7 +146,9 @@ export function aplicar(estado, comando) {
   const { efeito } = resultado
   const novo = { ...estado, revisao: estado.revisao + 1, monte: [...estado.monte] }
   const eventos = [efeito]
-  if (efeito.acao === 'fugir') {
+  if (efeito.acao === 'avancar') {
+    eventos.push(abrirSala(novo, false))
+  } else if (efeito.acao === 'fugir') {
     novo.monte.push(...estado.sala)
     novo.sala = Array(4).fill(null)
     eventos.push(abrirSala(novo, true))
@@ -150,15 +164,13 @@ export function aplicar(estado, comando) {
     novo.fase = efeito.fase
     if (novo.fase !== 'jogando') {
       eventos.push({ acao: 'encerrar', fase: novo.fase, placar: placar(novo) })
-    } else if (!novo.final && novo.resolvidas === 3) {
-      eventos.push(abrirSala(novo, false))
     }
   }
   return { ok: true, estado: novo, eventos }
 }
 
 export function opcoes(estado, id) {
-  if (!id || !estado.sala.includes(id)) return []
+  if (!id || !estado.sala.includes(id) || salaConcluida(estado)) return []
   const tipo = carta(id).tipo
   const acoes = tipo === 'monstro' ? ['comArma', 'semArma']
     : tipo === 'arma' ? ['equipar']
