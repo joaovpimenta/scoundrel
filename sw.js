@@ -1,7 +1,7 @@
 // Cada montagem do site mantém o próprio cache, mesmo em uma origem compartilhada.
 const root = self.registration.scope
 const prefix = 'scoundrel:' + root + ':'
-const version = prefix + 'v2'
+const version = prefix + 'v3'
 const files = ['index.html', 'manifest.webmanifest',
   'jogo/cartas.mjs', 'jogo/motor.mjs', 'jogo/ajuda.mjs', 'jogo/partida.mjs',
   'icons/192.png',
