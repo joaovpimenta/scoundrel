@@ -198,11 +198,12 @@ html:not([data-compare],[data-bestiary],[data-healing],[data-arsenal]) { backgro
 .outcome .after { text-align:right }
 .outcome .danger { color:#ffa694 }
 .buttons {
-  container:actions / inline-size; display:grid; gap:clamp(4px,1.5cqw,8px);
-  grid-template-columns:44px 44px auto 44px minmax(0,1fr)
+  container:actions / inline-size; display:grid; gap:clamp(5px,1.8cqw,8px);
+  grid-template-columns:repeat(3,minmax(0,1fr))
 }
-.buttons button,.paper .undo { display:flex; align-items:center; justify-content:center; gap:4px }
-.buttons .escape { width:80px; font-size:14px }
+.buttons button,.paper .undo { display:flex; align-items:center; justify-content:center; gap:6px }
+.buttons button:not(.go) { min-height:44px; font-size:clamp(14px,4cqw,17px) }
+.buttons .go { grid-column:1/-1 }
 .dock.target,.method.target,.equip.target,.pile.target { box-shadow:inset 0 0 0 2px var(--gold); border-radius:10px; background:#f6ce7630 }
 .screen.drag-weapon .equip,.screen.drag-monster :is(.equip,.pile) { outline:1px dashed var(--gold); outline-offset:1px; border-radius:8px }
 .screen :is(.equip,.pile).target { outline:none }
@@ -303,8 +304,7 @@ html:not([data-compare],[data-bestiary],[data-healing],[data-arsenal]) { backgro
   .equipped-card { max-height:calc((var(--rail) - 155px) * 1.4) }
   .outcome { font-size:clamp(12px,1.65cqw,15px) }
   .outcome b { font-size:1.07em }
-  .buttons { grid-template-columns:44px 44px minmax(0,1fr); gap:5px }
-  .buttons .go { grid-column:2/-1 }
+  .buttons { gap:5px }
 }
 @container screen (min-width:500px) and (max-width:690px) and (max-height:540px) and (aspect-ratio > 1) {
 
@@ -469,8 +469,6 @@ input:disabled { opacity:.45 }
 .steps i { width:10px; height:10px; background:var(--metal); transform:rotate(45deg); box-shadow:0 0 0 1px #78481f,0 0 0 2px #ffda8c70 }
 .steps .spent { background:#0c2123; box-shadow:0 0 0 1px #c4b58599 }
 .buttons button:disabled:not(.go) { background:#06141955; box-shadow:none; border-color:#c1d2c340; color:#819996 }
-.buttons .escape:disabled { color:var(--dim); font-size:13px }
-.buttons .escape:disabled svg { display:none }
 .slot { border-radius:7cqw; box-shadow:inset 0 0 0 1px #debf773d,inset 0 3px 12px #07162288; background:#06171844 }
 .slot:empty::before {
   content:'♠'; font:clamp(32px,32cqw,64px) Georgia; color:#fff7d512; display:grid; place-items:center; position:absolute; inset:0
@@ -497,7 +495,7 @@ input:disabled { opacity:.45 }
   border:1px solid #7e8270; background:var(--raised); color:var(--ink);
   box-shadow:inset 0 1px #f4e8c133,0 2px 0 #020b0d;
 }
-.method[aria-pressed=true],.method.target {
+.method[aria-pressed=true],.method.target,.buttons .escape[aria-pressed=true] {
   border:1px solid #ffdb8a; background:linear-gradient(165deg,#644522,#372818);
   box-shadow:inset 0 0 0 2px #342013,inset 0 0 0 3px #c79042,0 2px 0 #050f11;
 }
@@ -523,18 +521,12 @@ input:disabled { opacity:.45 }
 }
 .go:enabled::after,.paper .primary::after { left:auto; right:13px }
 .buttons .go:disabled { box-shadow:none; background:#23383c; color:#b4c6c3; border:1px solid #495e5d; text-shadow:none }
-@container actions (max-width:460px) {
-  .buttons .go:enabled::before,.buttons .go:enabled::after { display:none }
-  .buttons .go { font-size:17px; gap:4px; text-wrap:balance }
+@container actions (max-width:319px) {
+  .buttons button:not(.go) { font-size:13px; gap:4px }
+  .buttons button:not(.go) svg { width:17px; height:17px }
 }
-@container actions (min-width:280px) and (max-width:349px) {
-  .buttons .escape { width:62px }
-  .buttons .escape:disabled { font-size:12px }
-  .buttons .escape svg,.buttons .go svg { display:none }
-  .buttons .go { font-size:16px }
-}
-@container actions (min-width:280px) and (max-width:310px) {
-  .buttons .go { font-size:14px }
+@container actions (max-width:280px) {
+  .buttons button:not(.go) svg { display:none }
 }
 .board button:enabled:not(.card):active,.paper button:enabled:active { transform:translateY(1px); filter:brightness(.94) }
 @media (prefers-reduced-motion:no-preference) {
@@ -571,8 +563,6 @@ input:disabled { opacity:.45 }
   .method .icon { width:clamp(40px,6cqh,54px) }
   .outcome { font-size:clamp(15px,1.28cqw,19px) }
   .outcome b { font-size:1.19em }
-  .buttons { gap:clamp(6px,.8cqw,12px); grid-template-columns:52px 52px auto 52px minmax(0,1fr) }
-  .buttons .escape { width:92px; font-size:15px }
 }
 @container screen (max-width:899px) {
   .brand { font-size:clamp(22px,6cqw,28px) }
@@ -624,9 +614,6 @@ input:disabled { opacity:.45 }
   .dock:after { display:none }
   .heading { gap:8px }
   .steps i { width:7px; height:7px }
-  .buttons .escape { width:auto }
-  .buttons .escape:enabled svg { display:block }
-  .buttons .go:not(.fatal) svg { display:block }
   .method { gap:3px }
   .gear { --rack:clamp(54px,19cqh,88px) }
 }
@@ -648,6 +635,30 @@ input:disabled { opacity:.45 }
 }
 @container screen (max-width:540px) and (max-height:540px) and (aspect-ratio > 1) {
   .hand:not(:has(.dragging)) .card[aria-pressed=true]::after { left:74% }
+}
+/* Em telas baixas, a sala divide o topo com o brasão e os três controles. */
+@container screen (max-width:499px) and (max-height:600px) {
+  .board {
+    --gap:2px; padding-block:0 6px;
+    grid-template-columns:auto minmax(0,1fr) repeat(3,44px);
+    grid-template-rows:44px auto minmax(157px,1fr) auto
+  }
+  .top,.table { display:contents }
+  .brand,.utility { grid-row:1 }
+  .brand span,.heading .steps { display:none }
+  .heading { grid-area:1/2; padding:0 0 0 6px; flex-direction:column; align-items:start; justify-content:center; gap:0 }
+  .heading h2 { font-size:18px }
+  .heading p,.stat small { font-size:12px }
+  .stats,.hand,.dock { grid-column:1/-1 }
+  .stats { padding-block:1px }
+  .stat b { font-size:15px }
+  .hand { --g:12px }
+  .slot { width:calc((100cqh - 21px - var(--g))*5/14) }
+  .gear { --rack:54px }
+  .dock { padding-top:3px }
+  .dock::before { bottom:-6px }
+  .buttons { row-gap:5px }
+  .outcome { min-height:34px; font-size:13px; line-height:1.2 }
 }
 /* Painéis do manual, preferências e resultado. */
 .info { background:#020d12c9; backdrop-filter:blur(3px); z-index:4 }
@@ -1275,10 +1286,9 @@ input:disabled { opacity:.45 }
     </div>
     <div class="outcome" aria-live="polite"></div>
     <div class="buttons">
-      <button class="undo" aria-label="Desfazer" title="Desfazer" disabled><svg aria-hidden="true"><use href="#undo"/></svg></button>
-      <button class="redo" aria-label="Refazer" title="Refazer" disabled><svg aria-hidden="true"><use href="#undo"/></svg></button>
-      <button class="escape"><svg aria-hidden="true"><use href="#leave"/></svg><span>Fugir</span></button>
-      <button class="clear" aria-label="Cancelar preparo" title="Cancelar preparo"><svg aria-hidden="true"><use href="#cancel"/></svg></button>
+      <button class="escape" aria-pressed="false"><svg aria-hidden="true"><use href="#leave"/></svg>Fugir</button>
+      <button class="undo" disabled><svg aria-hidden="true"><use href="#undo"/></svg>Desfazer</button>
+      <button class="redo" disabled><svg aria-hidden="true"><use href="#undo"/></svg>Refazer</button>
       <button class="go">Confirmar</button>
     </div>
   </section>
@@ -1299,7 +1309,8 @@ input:disabled { opacity:.45 }
       <p>Soltar o monstro no botão da arma ou do punho prepara o golpe. Confirme em Atacar. As espadas cruzadas atacam imediatamente com a arma equipada. Golpes fatais sempre pedem confirmação.</p>
     </details>
     <details><summary>Controles, pontos e créditos</summary>
-      <p>Na barra de ações, use a seta para a esquerda para desfazer e a da direita para refazer. Vale para jogadas, fugas e mudanças de posição. Uma nova ação substitui as que você desfez. O × só cancela a seleção.</p>
+      <p>Para cancelar antes de confirmar, toque de novo na carta selecionada ou em Fugir se estiver preparando uma fuga.</p>
+      <p>Desfazer e Refazer valem para jogadas, fugas e mudanças de posição. Uma nova ação substitui as que você desfez.</p>
       <p>Arraste para reorganizar a mão ou use Alt + setas. Isso não gasta uma escolha. Use Tab para navegar, Enter para selecionar e Esc para cancelar.</p>
       <p>Durante o jogo, os pontos somam a força dos monstros vencidos. Na vitória, seu placar final é a vida restante. Se terminar com 20 e a última carta for de copas, some o valor dela, mesmo se foi descartada sem cura.</p>
       <p>Na derrota, desconte de zero a força dos monstros que sobraram na sala e no monte. O monstro do golpe fatal não entra nessa soma.</p>
@@ -1785,6 +1796,9 @@ function prepare(id,useWeapon=true) {
   armed=Boolean(id && useWeapon && canStrike(id))
   draw()
 }
+function togglePick(id) {
+  prepare(pick===id?null:id)
+}
 function preview(id=pick,useWeapon=armed) {
   if(!id || ended()) return null
   const kind=type(id)
@@ -1898,7 +1912,6 @@ function displayPlan(screen,id=pick,useWeapon=armed) {
   bare.setAttribute('aria-pressed',Boolean(monster && useWeapon===false))
   el('.buttons .undo').disabled=dragging || !game.podeDesfazer
   el('.redo').disabled=dragging || !game.podeRefazer
-  el('.clear').disabled=!plan
   el('.go').disabled=dragging || (!plan && !ended())
   const action=ended()?['retry','Recomeçar']:!plan?['','Confirmar']:
     plan.escape?['','Fugir da sala']:plan.life===0?['skull','Confirmar derrota']:monster?[useWeapon?'strike':'fist','Atacar']:
@@ -2013,7 +2026,7 @@ function draw() {
     const escape=el('.escape')
     escape.disabled=!canFlee()
     escape.title=ajuda(state).fuga.descricao
-    escape.querySelector('span').textContent=escape.disabled?'Sem fuga':'Fugir'
+    escape.setAttribute('aria-pressed',pick==='flee')
     drawGear(el('.gear'),state.arma,state.pilha,classic)
     targets(screen,'.slot').forEach((slot,index)=>{
       const id=state.sala[index]
@@ -2135,7 +2148,7 @@ function cancelDrag() {
 window.addEventListener('blur',cancelDrag)
 function bindCard(card,screen,id) {
   let suppress=false
-  card.onclick=e=>{ if(!suppress || e.detail===0) prepare(id) }
+  card.onclick=e=>{ if(!suppress || e.detail===0) togglePick(id) }
   card.onkeydown=e=>{
     if(!e.altKey || drag) return
     const columns=getComputedStyle(screen.querySelector('.hand')).gridTemplateColumns.split(' ').length
@@ -2199,7 +2212,7 @@ function bindCard(card,screen,id) {
     if(tap) {
       // Resolver o toque aqui, sem depender de um clique sintetizado após o arraste.
       suppress=true
-      prepare(id)
+      togglePick(id)
     } else if(target) drop(screen,id,target)
   }
 }
@@ -2280,8 +2293,7 @@ for(const screen of screens) {
   el('.reset').onclick=reset
   for(const button of targets(screen,'.undo')) button.onclick=()=>moveHistory(screen,false)
   el('.redo').onclick=()=>moveHistory(screen,true)
-  el('.escape').onclick=()=>prepare('flee')
-  el('.clear').onclick=()=>prepare(null)
+  el('.escape').onclick=()=>togglePick('flee')
   el('.armed').onclick=()=>prepare(pick)
   el('.unarmed').onclick=()=>prepare(pick,false)
   el('.attack').onclick=()=>execute(true)
