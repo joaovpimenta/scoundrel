@@ -179,22 +179,32 @@ html:not([data-compare],[data-bestiary],[data-healing],[data-arsenal]) { backgro
 .method {
   justify-content:center; gap:9px; position:relative;
 }
-.method .icon {
+.method > .icon {
   width:clamp(32px,4.8cqh,42px); aspect-ratio:1; padding:3px; border-radius:50%;
   background:#ffffff0b; color:var(--dim)
 }
-.method.target .icon { color:var(--gold); background:#ffc36718 }
-.method.unarmed .icon { padding:6px }
-.method.armed .icon { background:#f9efd7 }
-.method .compact { display:none }
-
-.method .choice { display:grid; justify-items:start; gap:1px; line-height:1.1; white-space:nowrap }
-.cost { display:flex; gap:4px; align-items:center; font-size:.95em; color:var(--ink) }
-.cost svg { width:1em; height:1em; color:#ffa092 }
+.method .status-icon { width:1.6em; height:1.6em; color:var(--gold) }
+.method .complete { color:#95efb8 }
+.method:enabled { gap:clamp(7px,2.6cqw,14px) }
+.method.unarmed > .icon { padding:6px }
+.method.armed > .icon { background:#f9efd7 }
+.cost { display:flex; gap:4px; align-items:center; font-size:1.35em; line-height:1; color:#ffc9b6 }
+.cost svg { width:.95em; height:.95em; color:#ffa092 }
+.cost.safe,.cost.safe svg { color:#9ff3c4 }
+.cost.fatal { color:#ffad97 }
+.cost.fatal svg { width:1.15em; height:1.15em }
+.method:has(.fatal) { border-color:#ce7461; background:linear-gradient(#583538,#34212a) }
+.method .blocked-cost { color:var(--dim); font-size:.93em; white-space:nowrap }
+.blocked-cost svg { width:1.5em; height:1.5em; color:inherit }
+.method:has(.blocked-cost) { gap:8px }
+.method:has(.blocked-cost) > .icon { filter:grayscale(1); opacity:.65 }
 .drag-monster .method:not(.target):enabled { border-style:dashed }
 .outcome { justify-content:space-between; gap:4px; min-height:44px; line-height:1.35; font-size:.95em }
 .outcome b { font-size:1.15em; color:var(--gold) }
 .outcome span { display:block; color:var(--dim) }
+.outcome .suit-tip { display:flex; gap:6px; align-items:center }
+.suit-tip svg { width:2.3em; height:1.15em; color:#ffa092 }
+.after .suit-tip svg { color:var(--ink) }
 .outcome .after { text-align:right }
 .outcome .danger { color:#ffa694 }
 .buttons {
@@ -296,10 +306,9 @@ html:not([data-compare],[data-bestiary],[data-healing],[data-arsenal]) { backgro
   .pile { gap:2px; padding:4px 5px 0 }
   .methods { gap:5px }
   .method { min-height:clamp(48px,16cqh,68px); gap:4px; font-size:14px }
-  .method .icon { width:29px; padding:2px }
-  .method.unarmed .icon { padding:4px }
-  .method .long { display:none }
-  .method .compact { display:inline }
+  .method:enabled { gap:6px }
+  .method > .icon { width:clamp(30px,4cqw,40px); padding:2px }
+  .method.unarmed > .icon { padding:4px }
   /* Reservar 80 px para quatro cantos, 44 para atacar e 31 para bordas e espaços. */
   .equipped-card { max-height:calc((var(--rail) - 155px) * 1.4) }
   .outcome { font-size:clamp(12px,1.65cqw,15px) }
@@ -314,7 +323,6 @@ html:not([data-compare],[data-bestiary],[data-healing],[data-arsenal]) { backgro
   .stat small { font-size:12px }
   .heading p { font-size:12px }
   .method { font-size:13px; gap:2px }
-  .method .icon { width:25px }
   .outcome { font-size:12px }
 }
 #compare { font:14px/1.4 var(--font-sans,system-ui); color:var(--foreground,inherit); display:grid; gap:18px; padding-bottom:4px }
@@ -447,6 +455,7 @@ input:disabled { opacity:.45 }
 .utility { border-radius:50%; width:44px; height:44px; padding:0 }
 .open-settings span { display:none }
 .utility svg,.buttons svg,.undo svg,.close svg { width:21px; height:21px; filter:drop-shadow(0 1px #0009) }
+.undo svg,.redo svg { width:26px; height:26px }
 .redo svg { transform:scaleX(-1) }
 .stats { border-block:1px solid var(--line); position:relative; isolation:isolate }
 .stats::before,.dock::before {
@@ -500,11 +509,8 @@ input:disabled { opacity:.45 }
   box-shadow:inset 0 0 0 2px #342013,inset 0 0 0 3px #c79042,0 2px 0 #050f11;
 }
 .method:disabled { box-shadow:none; border:1px solid #61747288; background:#091b20; color:#bfd1c9 }
-.method.armed .icon { border:1px solid #e6bf77 }
-.method.unarmed .icon { color:#fbe1b4; background:#0e2226; border:1px solid #aa8c60 }
-.method .cost { color:#ffc9b6 }
-.method .cost.safe { color:#9ff3c4 }
-.method .cost svg { width:1.05em; height:1.05em }
+.method.armed > .icon { border:1px solid #e6bf77 }
+.method.unarmed > .icon { color:#fbe1b4; background:#0e2226; border:1px solid #aa8c60 }
 .outcome b { color:var(--ink) }
 .outcome .after b { color:#ffdb88 }
 .buttons .go,.screen .paper .primary {
@@ -514,7 +520,7 @@ input:disabled { opacity:.45 }
   box-shadow:inset 0 0 0 2px #ffe397,inset 0 0 0 3px #ad6a24,0 3px #8f551d,0 5px 6px #020f1199;
   text-shadow:0 1px #fff1bd77;
 }
-.buttons .go svg,.paper .primary svg { width:1.1em; height:1.1em }
+.buttons .go svg,.paper .primary svg { width:1.2em; height:1.2em; filter:none }
 .go:enabled::before,.go:enabled::after,.paper .primary::before,.paper .primary::after {
   content:''; position:absolute; width:6px; height:6px; transform:rotate(45deg); background:#8f541a; left:13px;
 }
@@ -522,10 +528,11 @@ input:disabled { opacity:.45 }
 .buttons .go:disabled { box-shadow:none; background:#23383c; color:#b4c6c3; border:1px solid #495e5d; text-shadow:none }
 @container actions (max-width:319px) {
   .buttons button:not(.go) { font-size:13px; gap:4px }
-  .buttons button:not(.go) svg { width:17px; height:17px }
+  .buttons .escape svg { width:19px; height:19px }
 }
 @container actions (max-width:280px) {
-  .buttons button:not(.go) svg { display:none }
+  .buttons .go { font-size:16px; gap:6px }
+  .buttons .undo svg,.buttons .redo svg { width:23px; height:23px }
 }
 .board button:enabled:not(.card):active,.paper button:enabled:active { transform:translateY(1px); filter:brightness(.94) }
 @media (prefers-reduced-motion:no-preference) {
@@ -559,7 +566,7 @@ input:disabled { opacity:.45 }
   .gear { --rack:clamp(74px,11cqh,104px) }
   .methods { gap:14px }
   .method { min-height:clamp(60px,9cqh,80px); font-size:clamp(16px,1.5cqw,20px); gap:14px }
-  .method .icon { width:clamp(40px,6cqh,54px) }
+  .method > .icon { width:clamp(40px,6cqh,54px) }
   .outcome { font-size:clamp(15px,1.28cqw,19px) }
   .outcome b { font-size:1.19em }
 }
@@ -714,13 +721,17 @@ input:disabled { opacity:.45 }
 .rules .primary { flex:none }
 .rules .bar { position:sticky; z-index:1; top:-12px; background:#183337; padding-block:8px }
 .rules .paper:has(details[open]) .bar { box-shadow:0 2px 5px #051a1f88 }
-.end .paper { text-align:center; padding:24px var(--edge) }
+.end .paper {
+  text-align:center; padding:24px var(--edge);
+  display:grid; grid-template-columns:52px minmax(0,1fr); column-gap:10px
+}
+.end .paper > :not(button) { grid-column:1/-1 }
+.end .primary { margin-top:0 }
 .end .seal { width:72px; height:72px; background:radial-gradient(#9f392b,#4d151d); padding:12px; margin:0 auto 12px; border-radius:50%; border:2px solid var(--gold); box-shadow:inset 0 0 0 4px #481d1e,0 3px 8px #0006 }
 .end .totals { display:flex; margin-block:16px; padding:12px 0; border-block:1px solid var(--line) }
 .totals div { flex:1; color:var(--dim); font-size:14px }
 .totals b { display:block; font:bold 26px Georgia,serif; color:var(--gold) }
 .end p { color:#dce7de }
-.end .undo { gap:8px }
 @container screen (max-width:355px) {
   .settings .themes button { font-size:13px; gap:4px; padding:0 7px }
   .toggles label { font-size:14px }
@@ -736,18 +747,12 @@ input:disabled { opacity:.45 }
   .end .seal { width:46px; height:46px; padding:7px; margin-bottom:6px }
   .end p,.end .totals { margin:6px 0 }
   .end .totals { padding:5px 0 }
-  .end .paper { display:grid; grid-template-columns:1fr 1fr; column-gap:10px }
-  .end .paper > :not(button) { grid-column:1/-1 }
   .end .undo,.end .primary { margin-top:6px; font-size:16px }
-  .end .undo { gap:4px; font-size:14px }
 }
 .screen .equipped-card.empty { background:#153037; border:1px dashed #c29b62; color:#dfc688 }
 .equipped-card.empty svg { padding:16% }
 .rules .tips { border-left:2px solid var(--rim); padding-left:12px }
 .rules .tips p { color:var(--dim); font-size:14px; margin-block:5px }
-@container screen (max-width:690px) and (max-height:540px) {
-  .method:disabled .icon { display:none }
-}
 </style>
 <svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 <defs>
@@ -1187,6 +1192,23 @@ input:disabled { opacity:.45 }
   <symbol id="leave" viewBox="0 0 24 24" fill="currentColor">
     <path d="M2 2h13v5h-2V4H8v18l-6-2zm8 9h9l-3-3 1.5-1.5L23 12l-5.5 5.5L16 16l3-3h-9zm0 7h5v2h-5z"/>
   </symbol>
+  <symbol id="passage" viewBox="0 0 32 32" fill="currentColor">
+    <path d="M3 26V13a13 13 0 0 1 26 0v13h-5V13a8 8 0 0 0-16 0v13ZM1 28h30v3H1z"/>
+    <path d="M10 15h7l-3-3 2-2 6 6-6 6-2-2 3-3h-7Z"/>
+  </symbol>
+  <symbol id="lock" viewBox="0 0 24 24" fill="currentColor">
+    <path d="M6 10V7a6 6 0 0 1 12 0v3h-3V7a3 3 0 0 0-6 0v3Z"/>
+    <path fill-rule="evenodd" d="M5 9h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2Zm7 3a2.3 2.3 0 0 0-1.2 4.3V19h2.4v-2.7A2.3 2.3 0 0 0 12 12Z"/>
+  </symbol>
+  <symbol id="done" viewBox="0 0 32 32" fill="currentColor">
+    <path fill-rule="evenodd" d="M16 0 21 4l7 1v7l4 4-4 5v6l-7 1-5 4-5-4-7-1v-6l-4-5 4-4V5l7-1Zm-2.5 22.8L25 11.5 22.5 9l-9 9-4.2-4.2-2.5 2.5z"/>
+  </symbol>
+  <symbol id="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m3 12 6 6L21 6"/>
+  </symbol>
+  <symbol id="download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 2v13m-5-5 5 5 5-5M3 16v5h18v-5"/>
+  </symbol>
   <symbol id="undo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
     <path d="M9 4 3 10l6 6M4 10h10q7 0 7 7v2"/>
   </symbol>
@@ -1202,6 +1224,14 @@ input:disabled { opacity:.45 }
   </symbol>
   <symbol id="heart" viewBox="0 0 24 24">
     <path fill="currentColor" d="M12 22 2 12C-5 3 6-2 12 5c6-7 17-2 10 7z"/>
+  </symbol>
+  <symbol id="red-suits" viewBox="0 0 48 24" fill="currentColor">
+    <use href="#heart" width="22" height="22" y="1"/>
+    <path d="m37 0 9 12-9 12-9-12z"/>
+  </symbol>
+  <symbol id="black-suits" viewBox="0 0 48 24" fill="currentColor">
+    <circle cx="11" cy="6" r="5.5"/><circle cx="5.5" cy="13.5" r="5.5"/><circle cx="16.5" cy="13.5" r="5.5"/>
+    <path d="M10 8h2q-1 10 4 15H6q5-5 4-15ZM37 0c-3 5-11 9-11 14a5.8 5.8 0 0 0 10 3q0 3-4 6h10q-4-3-4-6a5.8 5.8 0 0 0 10-3c0-5-8-9-11-14Z"/>
   </symbol>
   <symbol id="court" viewBox="0 0 64 58">
     <g stroke="#161e2c" stroke-width="1.25" stroke-linejoin="round">
@@ -1282,9 +1312,9 @@ input:disabled { opacity:.45 }
     <div class="outcome" aria-live="polite"></div>
     <div class="buttons">
       <button class="escape" aria-pressed="false"><svg aria-hidden="true"><use href="#leave"/></svg>Fugir</button>
-      <button class="undo" disabled><svg aria-hidden="true"><use href="#undo"/></svg>Desfazer</button>
-      <button class="redo" disabled><svg aria-hidden="true"><use href="#undo"/></svg>Refazer</button>
-      <button class="go" disabled>Próxima sala</button>
+      <button class="undo" aria-label="Desfazer" title="Desfazer" disabled><svg aria-hidden="true"><use href="#undo"/></svg></button>
+      <button class="redo" aria-label="Refazer" title="Refazer" disabled><svg aria-hidden="true"><use href="#undo"/></svg></button>
+      <button class="go" disabled><svg aria-hidden="true"><use href="#lock"/></svg>Próxima sala</button>
     </div>
   </section>
 </main>
@@ -1295,7 +1325,7 @@ input:disabled { opacity:.45 }
     <strong>Dicas desta sala</strong>
     <div class="tips"></div>
     <p>Comece com 20 de vida e sobreviva às 44 cartas. Escolha 3 das 4 cartas. A que sobrar vai para a próxima sala. Você pode fugir antes da primeira escolha, mas nunca duas vezes seguidas. Na última sala, resolva as duas cartas sem fugir.</p>
-    <div class="guide"><i data-face="J♠"></i><p><strong>Combater · ♣ ♠</strong>Toque no monstro para comparar o dano. Toque na arma ou no punho para atacar na hora.</p></div>
+    <div class="guide"><i data-face="J♠"></i><p><strong>Combater · ♣ ♠</strong>Toque no monstro para comparar o dano. O coração indica o custo em vida e a caveira avisa de um golpe fatal. Toque na arma ou no punho para atacar.</p></div>
     <div class="guide"><i data-face="5♦"></i><p><strong>Equipar · ♦</strong>Toque na carta ou solte no espaço da arma. A nova arma substitui a anterior e limpa a pilha.</p></div>
     <div class="guide"><i data-face="6♥"></i><p><strong>Curar · ♥</strong>Toque na carta ou solte na barra de vida. Só a primeira cura da sala vale, até 20 de vida.</p></div>
     <details><summary>Combate e limite da arma</summary>
@@ -1305,7 +1335,7 @@ input:disabled { opacity:.45 }
     </details>
     <details><summary>Controles, pontos e créditos</summary>
       <p>Depois da terceira escolha, toque em Abrir próxima sala. Para fugir, toque em Fugir e depois em Confirmar fuga. Toque novamente em Fugir ou no monstro selecionado para cancelar a seleção.</p>
-      <p>Desfazer e Refazer valem para jogadas e mudanças de posição na sala atual. Uma nova ação substitui as que você desfez. Ao avançar ou fugir, você não pode voltar à sala anterior.</p>
+      <p>A seta para a esquerda desfaz e a da direita refaz jogadas e mudanças de posição na sala atual. Uma nova ação substitui as que você desfez. Ao avançar ou fugir, você não pode voltar à sala anterior.</p>
       <p>Arraste para reorganizar a mão ou use Alt + setas. Isso não gasta uma escolha. Use Tab para navegar, Enter para selecionar e Esc para cancelar.</p>
       <p>Durante o jogo, os pontos somam a força dos monstros vencidos. Na vitória, seu placar final é a vida restante. Se terminar com 20 e a última carta for de copas, some o valor dela, mesmo se foi descartada sem cura.</p>
       <p>Na derrota, desconte de zero a força dos monstros que sobraram na sala e no monte. O monstro do golpe fatal não entra nessa soma.</p>
@@ -1321,7 +1351,7 @@ input:disabled { opacity:.45 }
     </details>
     <details><summary>Armas de ouros</summary><div class="items arsenal"></div></details>
     </section>
-    <button class="primary">Voltar à mesa</button>
+    <button class="primary"><svg aria-hidden="true"><use href="#deck"/></svg>Voltar à mesa</button>
   </div>
 </div>
 <div class="info settings" hidden role="dialog" aria-label="Configurações">
@@ -1361,7 +1391,7 @@ input:disabled { opacity:.45 }
     <p class="save-status" role="status" hidden></p>
     <div class="app-access">
       <p class="offline" role="status" hidden></p>
-      <button class="primary install" aria-label="Instalar Scoundrel" hidden>Instalar</button>
+      <button class="primary install" aria-label="Instalar Scoundrel" hidden><svg aria-hidden="true"><use href="#download"/></svg>Instalar</button>
     </div>
   </div>
 </div>
@@ -1370,8 +1400,8 @@ input:disabled { opacity:.45 }
     <svg class="seal" aria-hidden="true"></svg>
     <h2></h2><p></p>
     <div class="totals"><div><b></b>Pontos</div><div><b></b>Abates</div><div><b></b>Sala</div></div>
-    <button class="undo"><svg aria-hidden="true"><use href="#undo"/></svg>Desfazer última jogada</button>
-    <button class="primary"><svg><use href="#retry"/></svg>Nova partida</button>
+    <button class="undo" aria-label="Desfazer última jogada" title="Desfazer última jogada"><svg aria-hidden="true"><use href="#undo"/></svg></button>
+    <button class="primary"><svg aria-hidden="true"><use href="#retry"/></svg>Nova partida</button>
   </div>
 </div>
 </div>
@@ -1875,65 +1905,83 @@ function moveHistory(screen,redo) {
   const next=button.disabled?screen.querySelector(redo?'.buttons .undo':'.buttons .redo'):button
   next.focus({preventScroll:true})
 }
-function icon(name) {
-  return '<svg class="icon" aria-hidden="true"><use href="#'+name+'"/></svg>'
+function icon(name,style='icon') {
+  return '<svg class="'+style+'" aria-hidden="true"><use href="#'+name+'"/></svg>'
 }
-function combatChoice(id,withWeapon,blocked=false) {
-  if(withWeapon && !state.arma) return 'Sem arma'
-  const damage=preview(id,withWeapon)?.damage
-  const name=state.arma?weaponName(state.arma):''
-  const weaponTitle=name.length>7?'<span class="long">'+name+'</span><span class="compact">'+state.arma+'</span>':name
-  const title=withWeapon?weaponTitle:'Mão vazia'
-  const cost=blocked?limitLabel(state.arma,state.limite):damage?
-    '−'+damage+'<svg role="img" aria-label="de vida"><use href="#heart"/></svg>':'Sem dano'
-  return icon(withWeapon?weaponIcon(state.arma):'fist')+'<span class="choice"><b>'+title+
-    '</b><span class="cost'+(!damage&&!blocked?' safe':'')+'">'+cost+'</span></span>'
+function suitTip(name,suits,action) {
+  return '<span class="suit-tip"><svg role="img" aria-label="'+suits+'"><use href="#'+name+'"/></svg>'+action+'</span>'
+}
+function combatChoice(button,attack,withWeapon) {
+  const weapon=withWeapon && state.arma
+  const art=weapon?icon(weaponIcon(weapon)):withWeapon?'':icon('fist')
+  if(!attack) {
+    const limit=limitLabel(state.arma,state.limite)
+    button.title=weapon?weaponName(weapon)+' · '+limit:limit
+    button.innerHTML=art+'<span class="cost blocked-cost">'+icon('lock')+(weapon?'':limit)+'</span>'
+  } else {
+    const fatal=attack.life===0
+    const name=weapon?weaponName(weapon).toLowerCase():'mão vazia'
+    const cost=attack.damage?'−'+attack.damage:'0'
+    const style=fatal?' fatal':attack.damage?'':' safe'
+    button.title='Atacar com '+name+' · '+attack.damage+' de dano'+(fatal?' · Golpe fatal':'')
+    button.innerHTML=art+'<span class="cost'+style+'">'+cost+icon(fatal?'skull':'heart')+'</span>'
+  }
+  button.setAttribute('aria-label',button.title)
 }
 // Um arraste pode atualizar a prévia sem alterar a seleção.
 function displayPlan(screen,id=pick,useWeapon=null) {
   const el=s=>screen.querySelector(s)
   const plan=preview(id,useWeapon)
   const monster=plan?.kind==='Monstro'
-  const blocked=monster && !canStrike(id)
+  const armedAttack=monster && preview(id,true)
   const dragging=Boolean(drag?.ghost)
   const weapon=el('.armed'), bare=el('.unarmed')
   const label=(top,bottom)=>'<b>'+top+'</b><span>'+bottom+'</span>'
-  weapon.disabled=!monster || blocked
+  weapon.disabled=!armedAttack
   el('.attack').disabled=weapon.disabled || dragging
   bare.hidden=!monster
   bare.disabled=!monster
+  if(!monster) {
+    weapon.removeAttribute('aria-label')
+    weapon.removeAttribute('title')
+  }
   el('.buttons .undo').disabled=dragging || !game.podeDesfazer
   el('.redo').disabled=dragging || !game.podeRefazer
   el('.go').disabled=dragging || (!state.podeAvancar && id!=='flee')
-  el('.go').textContent=state.podeAvancar?'Abrir próxima sala':id==='flee'?'Confirmar fuga':
-    state.final?'Última sala':'Próxima sala'
+  el('.go').innerHTML=state.podeAvancar?icon('passage')+'Abrir próxima sala':
+    id==='flee'?icon('check')+'Confirmar fuga':
+    state.final?icon('cup')+'Última sala':icon('lock')+'Próxima sala'
   let effect, after=''
   const danger=plan?.life===0
   if(ended()) {
-    weapon.innerHTML=state.vida?'Vitória':'Derrota'
+    weapon.innerHTML=state.vida?icon('cup','status-icon')+'Vitória':icon('skull','status-icon')+'Derrota'
     effect=label(state.progresso.forca+' pts',state.progresso.abates+' abates')
     after=label('Vida '+state.vida,'Sala '+state.numero)
   } else if(state.podeAvancar) {
-    weapon.textContent='Sala concluída'
+    weapon.innerHTML=icon('done','status-icon complete')+'Sala concluída'
     effect=label(state.sala.find(Boolean)+' segue para a próxima sala','Ao avançar, não dá para voltar.')
   } else if(id==='flee') {
-    weapon.innerHTML='Fugir desta sala?'
+    weapon.innerHTML=icon('leave','status-icon')+'Fugir desta sala?'
     effect=label(state.sala.join(' · '),'Ao fugir, não dá para voltar.')
   } else if(!plan) {
-    weapon.textContent='Toque ou arraste uma carta'
-    effect=storageWarning?label('Jogo sem salvar','Confira as configurações.'):
-      state.final?label('Última sala','Resolva as cartas restantes.'):
-      state.fugiu && !state.resolvidas?label('Fuga concluída','Enfrente esta sala.'):
-      label('Escolha uma carta','Copas e ouros têm efeito imediato.')
+    weapon.innerHTML=icon('deck','status-icon')+'Toque ou arraste uma carta'
+    if(storageWarning) effect=label('Jogo sem salvar','Confira as configurações.')
+    else if(state.final) effect=state.restantes===1?'Resolva a última carta.':'Resolva as duas cartas.'
+    else if(state.fugiu && !state.resolvidas) effect=label('Fuga concluída','Enfrente esta sala.')
+    else {
+      effect=suitTip('red-suits','Copas e ouros','Uso imediato')
+      after=suitTip('black-suits','Paus e espadas','Combate')
+    }
   } else {
     const life='Vida '+state.vida+' → '+plan.life
     if(monster) {
       const foe=screen.classList.contains('classic')?id:monsterName(id)
-      weapon.innerHTML=combatChoice(id,true,blocked)
-      bare.innerHTML=combatChoice(id,false)
+      combatChoice(weapon,armedAttack,true)
+      combatChoice(bare,preview(id,false),false)
       if(useWeapon===null) {
-        const hint=danger?(!blocked && preview(id,true).life===0?'Os dois ataques são fatais':'Mão vazia é fatal'):
-          blocked?(state.arma?'Acima do limite da arma':'Sem arma equipada'):'Escolha como atacar'
+        let hint='Escolha como atacar'
+        if(!armedAttack) hint=state.arma?'Arma · '+limitLabel(state.arma,state.limite):'Sem arma equipada'
+        if(danger) hint=armedAttack?.life===0?'Os dois ataques são fatais':'Mão vazia é fatal'
         effect=label(foe+' · Força '+value(id),hint)
       } else {
         effect=label(foe+' · '+(plan.life?plan.damage+' de dano':'Derrota'),life)
