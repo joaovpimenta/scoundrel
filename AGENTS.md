@@ -28,3 +28,11 @@ Antes de implementar ou abrir Pull Requests neste repositório, verifique sempre
 <!-- development-hq:end -->
 
 <!-- Instruções específicas deste repositório podem ser adicionadas abaixo desta linha sem serem sobrescritas pelo sync de governança. -->
+
+## Scoundrel
+
+O jogo abre em `index.html`. A mesa usa as regras de `jogo/motor.mjs`. Quem transforma a sequência de jogadas em uma partida retomável é `jogo/partida.mjs`.
+
+Para conferir uma atualização, salve uma partida de teste na versão anterior. Abra a nova versão na mesma origem, jogue uma carta e reabra offline. Compare sala, vida e descarte. Repita com uma partida nova.
+
+**Alcance e reversão** — o formato salvo no navegador e o cache de `sw.js` podem sobreviver ao deploy. Compare o leitor antigo com um registro gravado pela versão nova antes de voltar o site. Uma cópia do registro anterior permite recuperar a partida se o leitor recusar o formato novo.
