@@ -42,9 +42,7 @@ function descrever(mesa, opcao) {
   }
   if (efeito.bonus) descricao += ` Com 20 de vida, a última poção dá ${efeito.bonus} pontos de bônus.`
   if (efeito.fase === 'vitoria') descricao += ' Vitória!'
-  const confirmacao = efeito.fase === 'derrota' ? 'Confirmar derrota'
-    : acao === 'fugir' ? 'Devolver 4 cartas' : rotulo
-  return { ...opcao, rotulo, descricao, confirmacao }
+  return { ...opcao, rotulo, descricao }
 }
 
 function dicasDeCombate(mesa, alvo, ataques) {
@@ -80,6 +78,10 @@ export function ajuda(mesa, id) {
     const orientacao = mesa.fase === 'vitoria' ? 'Vitória! Você superou a masmorra.' : 'Derrota. Sua vida chegou a zero.'
     return { orientacao, opcoes: [], fuga, dicas: [] }
   }
+  if (mesa.podeAvancar) {
+    const orientacao = 'Sala concluída. Abra a próxima sala ou desfaça uma jogada antes de avançar.'
+    return { orientacao, opcoes: [], fuga, dicas: [] }
+  }
   const quantidade = mesa.restantes === 1 ? '1 escolha' : `${mesa.restantes} escolhas`
   const orientacao = mesa.final
     ? `Última sala. Resolva todas as cartas. Resta${mesa.restantes === 1 ? '' : 'm'} ${quantidade}.`
@@ -87,7 +89,7 @@ export function ajuda(mesa, id) {
   const opcoesDaCarta = opcoes(mesa, id).map(o => descrever(mesa, o))
   const dicas = []
   if (!opcoesDaCarta.length) {
-    dicas.push('Escolha uma carta para ver o efeito antes de confirmar.')
+    dicas.push('Toque em um monstro para comparar os ataques. Copas e ouros são usados na hora.')
   } else if (carta(id).tipo === 'monstro') {
     dicas.push(...dicasDeCombate(mesa, id, opcoesDaCarta))
   }
