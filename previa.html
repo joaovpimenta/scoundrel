@@ -1,0 +1,3639 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Preview editável</title>
+  <style>#pe {
+  --pe-ink: var(--foreground, CanvasText);
+  --pe-action: var(--primary, Highlight);
+  --pe-on-action: var(--primary-foreground, HighlightText);
+  --pe-line: var(--border, color-mix(in srgb, CanvasText 20%, transparent));
+  --pe-surface: var(--card, Canvas);
+  --pe-gap: 12px;
+  color: var(--pe-ink);
+  font: 14px/1.4 var(--font-sans, system-ui, sans-serif);
+  max-width: var(--pe-width, 480px);
+  margin-inline: auto;
+}
+#pe *, #pe *::before, #pe *::after { box-sizing: border-box; }
+#pe [hidden] { display: none !important; }
+.pe-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+#pe-title, #pe-variants {
+  flex: 1 1 74px;
+  min-width: 74px;
+  overflow-wrap: anywhere;
+}
+#pe-title { font-size: 16px; letter-spacing: -.025em; }
+.pe-bar > :is(button, select) {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--pe-line);
+  background: var(--pe-surface);
+  color: var(--pe-ink);
+  border-radius: 22px;
+  font: inherit;
+  cursor: pointer;
+}
+#pe-mode {
+  background: var(--pe-action);
+  color: var(--pe-on-action);
+  font-weight: 600;
+  border-color: transparent;
+}
+#pe-variants { border-radius: var(--radius, 12px); padding-inline: 6px; }
+.pe-bar button:disabled { opacity: .5; cursor: default; }
+#pe-restore { margin-block: 10px; }
+#pe-help {
+  color: color-mix(in srgb, var(--pe-ink) 80%, transparent);
+  font-size: 13px;
+  margin-top: 8px;
+}
+#pe-text {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  font: 16px/1.4 var(--font-mono, monospace);
+  min-height: 6em;
+  padding: 8px;
+  resize: vertical;
+  background: var(--pe-surface);
+  color: var(--pe-ink);
+  border: 1px solid var(--pe-line);
+  border-radius: var(--radius, 12px);
+}
+#pe-source { margin-top: 10px; }
+#pe [data-preview] {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--pe-cols), minmax(0, 1fr));
+  grid-auto-rows: var(--pe-row);
+  gap: var(--pe-gap);
+  padding: 16px;
+  border-radius: var(--radius, 16px);
+  isolation: isolate;
+}
+.pe-frame { position: relative; min-width: 0; min-height: 0; }
+.pe-content { container-type: size; width: 100%; height: 100%; }
+.pe-content > [data-item] { margin: 0; width: 100%; height: 100%; }
+#pe.editing .pe-frame {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+}
+#pe.editing [data-preview] {
+  background-image: radial-gradient(color-mix(in srgb, var(--pe-ink) 16%, transparent) 1px, transparent 1.3px);
+  background-size: 12px 12px;
+}
+#pe.editing .pe-content {
+  animation: pe-wiggle .27s ease-in-out infinite alternate;
+  transform-origin: 50% 70%;
+}
+#pe.editing .pe-frame:nth-child(even) .pe-content { animation-delay: -.22s; }
+#pe.editing .pe-frame:nth-child(3n) .pe-content { animation-duration: .31s; }
+@keyframes pe-wiggle {
+  from { transform: rotate(-.8deg); }
+  to { transform: rotate(.8deg); }
+}
+#pe.editing .pe-held { z-index: 2; }
+#pe.editing .pe-held .pe-content {
+  animation: none;
+  filter: drop-shadow(0 5px 7px color-mix(in srgb, var(--pe-ink) 18%, transparent));
+}
+#pe:not(.editing) .pe-tool { display: none; }
+.pe-tool {
+  position: absolute;
+  border: none;
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.pe-move { inset: 0; width: 100%; height: 100%; border-radius: 14px; cursor: grab; }
+.pe-held .pe-move { cursor: grabbing; }
+.pe-corner { width: 44px; height: 44px; display: grid; place-items: center; }
+.pe-corner::after {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: var(--pe-on-action);
+  background: var(--pe-action);
+  box-shadow: 0 0 0 2px var(--pe-surface);
+}
+.pe-remove { left: -15px; top: -15px; cursor: pointer; }
+.pe-remove::after { content: '×'; font: 21px/1 system-ui; padding-bottom: 2px; }
+.pe-resize { bottom: -15px; right: -15px; cursor: nwse-resize; }
+.pe-resize::after {
+  content: '↘';
+  background: var(--pe-ink);
+  color: var(--background, Canvas);
+  border-radius: 9px;
+  font: 18px/1 system-ui;
+}
+.pe-target {
+  border: 2px dashed var(--pe-action);
+  background: color-mix(in srgb, var(--pe-action) 12%, transparent);
+  border-radius: 14px;
+  pointer-events: none;
+  grid-column: 1 / -1;
+}
+#pe .pe-tool:focus-visible {
+  outline: 3px solid var(--ring, Highlight);
+  outline-offset: 1px;
+  border-radius: 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  #pe.editing .pe-frame .pe-content { animation: none; }
+}
+@media (max-width: 359px) {
+  .pe-bar { gap: 5px; }
+  .pe-bar > button { padding-inline: 9px; font-size: 13px; }
+  #pe-title { font-size: 14px; }
+}
+</style>
+</head>
+<body>
+  <main id="pe">
+    <div class="pe-bar">
+      <select id="pe-variants" aria-label="Versão da tela" hidden></select>
+      <strong id="pe-title"></strong>
+      <button type="button" id="pe-undo">Desfazer</button>
+      <button type="button" id="pe-copy">Copiar layout</button>
+      <button type="button" id="pe-mode"></button>
+    </div>
+    <div id="pe-source"><style>
+
+.screen * {
+  box-sizing:border-box;
+  -webkit-tap-highlight-color:transparent;
+  -webkit-touch-callout:none;
+  -webkit-user-select:none;
+  user-select:none;
+}
+.screen :is(p,h1,h2) { margin:0 }
+:where(.screen) button:where(:not(.pe-tool)) { font:inherit; color:inherit; background:none; border:none; cursor:pointer; padding:0; touch-action:manipulation; min-width:44px; min-height:44px }
+:where(.screen) button:where(:not(.pe-tool))[disabled] { cursor:default }
+:where(.screen) button:where(:not(.pe-tool)):focus-visible { outline:3px solid #88e6ff; outline-offset:2px }
+[hidden] { display:none!important }
+svg { display:block; flex:none }
+.screen {
+  --serif:Georgia,"Liberation Serif",serif;
+  font:16px/1.2 Arial,sans-serif; font-variant-numeric:tabular-nums;
+  color:var(--ink);
+  container:screen / size; overflow:auto; isolation:isolate; position:relative;
+}
+.board {
+  --pad:clamp(12px,3.6cqw,46px); --gap:clamp(6px,1.4cqh,18px);
+  width:min(100%,1280px); height:100%; margin:auto;
+  display:grid; grid-template-rows:auto auto minmax(238px,1fr) auto;
+  padding:clamp(4px,1.35cqh,20px) var(--pad) clamp(10px,2cqh,28px);
+}
+.top,.brand,.themes,.stats,.stat,.heading,.equip,.methods,.outcome,.method { display:flex; align-items:center }
+.top { justify-content:space-between; padding-bottom:var(--gap) }
+.brand { margin-right:auto; font:bold clamp(24px,3cqw,35px) var(--serif) }
+.themes { border-radius:9px; background:var(--deep); box-shadow:inset 0 0 0 1px var(--line) }
+.themes button { font:bold 14px Arial; padding:0 15px; border-radius:8px }
+.themes [aria-pressed=true] { background:var(--gold); color:#142625 }
+.utility { display:grid; place-items:center; color:var(--dim); border-radius:50% }
+.stats { padding:var(--gap) 0; border-bottom:1px solid var(--line); justify-content:space-between; gap:4px }
+.stat { gap:10px; flex:1; justify-content:center; position:relative }
+.stat:first-child { border:0; justify-content:start }
+.stat:last-child { flex:.8 }
+.stat svg { color:var(--gold); width:27px; height:29px }
+.stat:first-child svg { color:#ff9182 }
+.stat b,.stat small { display:block; white-space:nowrap }
+.stat b { font:bold clamp(18px,2cqw,24px)/1.1 var(--serif) }
+.stat small { color:var(--dim); font-size:14px; margin-top:3px }
+.health { position:relative }
+.meter { display:flex; width:clamp(70px,12cqw,144px); height:8px; margin:6px 0 3px; border-radius:4px; overflow:hidden }
+.meter i { display:block; height:100% }
+.meter::after { content:''; width:var(--healing,0%); background:#95efb8 }
+.drag-healing .health::after {
+  content:''; position:absolute; inset:-4px -2px -4px -5px; min-height:44px;
+  box-sizing:border-box; border:1px dashed #95efb8; border-radius:8px
+}
+.health.target::after { background:#95efb81c; border:2px solid #95efb8 }
+.health.target.empty-heal::after { background:#ffd1861c; border-color:var(--gold) }
+.health.target .life { color:#95efb8 }
+.health.target.empty-heal .life { color:var(--gold) }
+.screen:has(.health.target) .buttons { opacity:.4; pointer-events:none }
+.outcome .healing b { color:#95efb8 }
+.table { display:grid; grid-template-rows:auto 1fr; min-width:0 }
+.heading { gap:14px; padding-top:var(--gap) }
+.heading h2 { font:bold clamp(22px,2.7cqw,31px) var(--serif) }
+.heading p { color:var(--dim); font-size:clamp(14px,1.6cqw,17px) }
+@property --g { syntax:"<length>"; inherits:true; initial-value:14px }
+.hand { container-type:size; display:grid; grid-template-columns:repeat(4,auto); place-content:center; gap:var(--g); --g:clamp(14px,2cqw,32px) }
+.slot {
+  width:min(calc((100cqw - 3 * var(--g) - 12px)/4),calc((100cqh - 34px)*5/7));
+  aspect-ratio:5/7; border-radius:9px; box-shadow:inset 0 0 0 1px #ffffff35; container-type:inline-size;
+  position:relative;
+}
+.card {
+  display:block; position:absolute; inset:0; width:100%; height:100%;
+  touch-action:none; cursor:grab; border-radius:7cqw; background:#f9efd7; color:#172d31;
+  box-shadow:0 3px 0 #a29476,0 5px 9px #05181870;
+}
+.card svg { width:100%; height:100%; pointer-events:none }
+.card.red { color:#a22f21 }
+@container (max-width:103px) {
+  .card .subtitle { font-size:13px }
+}
+.subtitle.item.medium { font-size:10px }
+.subtitle.item.long { font-size:11px }
+.classic .card { background:#fffefa; color:#151922; box-shadow:0 2px #bec6bf,0 5px 10px #031c1566 }
+.classic .card.red { color:#be1c2d }
+.hand:not(:has(.dragging)) .card[aria-pressed=true]::after {
+  content:'✓'; position:absolute; top:0; left:84%; transform:translate(-50%,-58%); color:#10292a;
+  width:clamp(19px,18cqw,30px); aspect-ratio:1; display:grid; place-items:center;
+  border:2px solid var(--deep); border-radius:50%; background:var(--gold); font:bold clamp(13px,13cqw,20px) Arial;
+}
+.card:focus-visible { box-shadow:0 0 0 3px #16ceda }
+.card.dragging { opacity:.5 }
+.ghost { position:fixed; pointer-events:none; z-index:99; transform:translate(-50%,-85%) rotate(-6deg); width:68px; height:95.2px; background:#fff6dc; border-radius:6px; box-shadow:0 8px 16px #0006 }
+.ghost svg { width:100%; height:100% }
+.ghost.over-method { transform:translate(-50%,-148%) rotate(-6deg); width:42px; height:58.8px; opacity:.78 }
+.ghost.over-life { transform:translate(12px,26px) rotate(-6deg); width:44px; height:61.6px; opacity:.85 }
+.slot.target::after {
+  content:''; position:absolute; inset:0; background:#0c222491;
+  border:3px dashed var(--gold); border-radius:7cqw; pointer-events:none
+}
+.dock {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:center; column-gap:var(--pad); row-gap:var(--gap);
+  border-top:1px solid var(--line); padding-top:var(--gap); font-size:clamp(14px,1.55cqw,17px)
+}
+/* Duas áreas de soltura. A arma fica inteira e a borda da bandeja recorta a pilha. */
+.gear {
+  --rack:clamp(68px,10cqh,94px);
+  display:grid; grid-template-columns:auto minmax(0,1fr); gap:clamp(7px,1.6cqw,14px);
+  height:var(--rack); min-width:0
+}
+.equip,.pile {
+  border:1px solid var(--line); border-radius:9px; background:var(--deep);
+  box-shadow:inset 0 2px 5px #0003; min-width:0; overflow:hidden
+}
+.equip { gap:6px; padding:4px 5px; border-color:#be965b; justify-content:center }
+/* O medalhão ao lado da arma também executa o ataque armado. */
+.attack {
+  width:clamp(48px,14cqw,64px); height:100%; display:grid; place-items:center;
+  color:var(--gold); border-radius:50%; position:relative;
+}
+.attack svg {
+  width:min(100%,var(--rack) - 13px); aspect-ratio:1; border-radius:50%;
+  background:radial-gradient(circle at 50% 30%,#cd5430,#9d2e20 60%,#651912 80%);
+  border:2px solid #ffda86;
+  box-shadow:0 2px 0 #986126,0 3px 6px #0009,inset 0 0 0 2px #6e291a,inset 0 1px 5px 3px #ffb56577;
+}
+.attack:disabled svg { filter:grayscale(1); opacity:.52; box-shadow:none }
+.attack:enabled:active svg { transform:translateY(1px); box-shadow:inset 0 1px 6px #541910 }
+.attack:focus-visible { outline-offset:0 }
+.equipped-card {
+  display:block; height:100%; aspect-ratio:5/7; color:#a22f21; border-radius:6%;
+  box-shadow:0 1px 2px #0007; background:#f9efd7
+}
+.equipped-card svg { width:100%; height:100% }
+.classic .equipped-card { background:#fffefa; color:#be1c2d }
+.pile {
+  display:grid; grid-template-rows:auto minmax(0,1fr); gap:4px;
+  padding:6px 8px 0; container-type:inline-size
+}
+.pile-head { display:flex; gap:5px; align-items:baseline; justify-content:space-between; font-size:clamp(12px,6cqw,15px); line-height:1.1 }
+.limit { color:var(--gold); white-space:nowrap; font-weight:bold }
+@container (max-width:110px) {
+  .pile-head strong { display:none }
+  .limit { margin-left:auto }
+}
+.stack {
+  min-width:0; display:flex; align-items:stretch; overflow-x:auto; overflow-y:hidden;
+  scrollbar-width:none; padding:1px 0 0; container-type:size
+}
+.stack:empty::before { content:'Sem abates'; color:var(--dim); font-size:13px; align-self:center; padding-bottom:5px }
+/* Cada canto encobre o corpo da carta anterior, inclusive no último abate. */
+.corner {
+  position:relative; flex:0 1 clamp(24px,64cqh,42px); min-width:20px;
+  display:grid; grid-template-rows:1fr 1fr; justify-items:center; align-items:center;
+  color:#182c30; font:bold clamp(14px,42cqh,24px)/1 Georgia,"Liberation Serif",serif;
+  padding:2px 0 3px; isolation:isolate
+}
+.corner::before {
+  content:''; position:absolute; inset:0 -6px -12px 0; z-index:-1;
+  background:#faefd6; border-radius:7px 0 0; box-shadow:-2px 0 3px #0006,inset 1px 0 #8f836a
+}
+.classic .corner::before { background:#fffefa }
+.corner:last-child::before { right:0 }
+.corner:last-child { color:#142929 }
+.corner:last-child::before { background:var(--gold) }
+.corner i { font:normal clamp(13px,37cqh,22px)/1 "DejaVu Sans",sans-serif }
+.methods { gap:8px }
+.method,.buttons button { flex:1; min-width:0; min-height:clamp(44px,6.6cqh,62px); border:1px solid #ffffff77; border-radius:9px; font-weight:bold }
+.method {
+  justify-content:center; gap:9px; position:relative;
+}
+.method > .icon {
+  width:clamp(32px,4.8cqh,42px); aspect-ratio:1; padding:3px; border-radius:50%;
+  background:#ffffff0b; color:var(--dim)
+}
+.method .status-icon { width:1.6em; height:1.6em; color:var(--gold) }
+.method .complete { color:#95efb8 }
+.method:enabled { gap:clamp(7px,2.6cqw,14px) }
+.method.unarmed > .icon { padding:6px }
+.method.armed > .icon { background:#f9efd7 }
+.cost { display:flex; gap:4px; align-items:center; font-size:1.35em; line-height:1; color:#ffc9b6 }
+.cost svg { width:.95em; height:.95em; color:#ffa092 }
+.cost.safe,.cost.safe svg { color:#9ff3c4 }
+.cost.fatal { color:#ffad97 }
+.cost.fatal svg { width:1.15em; height:1.15em }
+.method:has(.fatal) { border-color:#ce7461; background:linear-gradient(#583538,#34212a) }
+.method .blocked-cost { color:var(--dim); font-size:.93em; white-space:nowrap }
+.blocked-cost svg { width:1.5em; height:1.5em; color:inherit }
+.method:has(.blocked-cost) { gap:8px }
+.method:has(.blocked-cost) > .icon { filter:grayscale(1); opacity:.65 }
+.drag-monster .method:not(.target):enabled { border-style:dashed }
+.outcome { justify-content:space-between; gap:4px; min-height:44px; line-height:1.35; font-size:.95em }
+.outcome b { font-size:1.15em; color:var(--gold) }
+.outcome span { display:block; color:var(--dim) }
+.outcome .suit-tip { display:flex; gap:6px; align-items:center }
+.suit-tip svg { width:2.3em; height:1.15em; color:#ffa092 }
+.after .suit-tip svg { color:var(--ink) }
+.outcome .after { text-align:right }
+.outcome .danger { color:#ffa694 }
+.buttons {
+  container:actions / inline-size; display:grid; gap:clamp(5px,1.8cqw,8px);
+  grid-template-columns:repeat(3,minmax(0,1fr))
+}
+.buttons button,.paper .undo { display:flex; align-items:center; justify-content:center; gap:6px }
+.buttons button:not(.go) { min-height:44px; font-size:clamp(14px,4cqw,17px) }
+.buttons .go { grid-column:1/-1 }
+.method.target,.equip.target,.pile.target { box-shadow:inset 0 0 0 2px var(--gold); border-radius:10px; background:#f6ce7630 }
+.screen.drag-weapon .equip,.screen.drag-monster :is(.equip,.pile) { outline:1px dashed var(--gold); outline-offset:1px; border-radius:8px }
+.screen :is(.equip,.pile).target { outline:none }
+.screen .target.blocked { box-shadow:inset 0 0 0 2px #ff9a87; background:#b52e2530 }
+.outcome .danger b { color:#ffa694 }
+.info { position:absolute; inset:0; z-index:3; background:#061111b8; display:grid; place-items:safe center; padding:12px; overflow:auto }
+.paper { max-width:380px; padding:20px; background:var(--deep); border:1px solid var(--line); border-radius:14px }
+.paper p { margin:10px 0; line-height:1.4; font-size:15px }
+.paper button { width:100%; border-radius:8px; background:var(--gold); color:#162a29; font-weight:bold }
+@media (hover:hover) {
+  :where(.screen) button:where(:not(.pe-tool)):enabled:hover { filter:brightness(1.08) }
+  .utility:hover { background:var(--wash) }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .meter i { transition:width .15s }
+  .method { transition:background-color .12s }
+  .corner.landed { animation:land .22s ease-out }
+}
+@keyframes land { from { transform:scale(.65) rotate(-10deg); opacity:.35 } }
+/* Retrato */
+@container screen (max-width:760px) {
+  .board { --pad:clamp(10px,3.6cqw,22px); --gap:clamp(4px,1cqh,10px); grid-template-rows:auto auto minmax(218px,1fr) auto }
+  .top { gap:1px }
+
+  .stat { display:block; text-align:center }
+  .stat:first-child { text-align:left }
+  .stat svg { display:none }
+  .stat:first-child b:before { content:'♥ '; color:#ff9182 }
+  .stat b { font-size:clamp(16px,4.5cqw,20px) }
+  .stat small { font-size:clamp(12px,3.3cqw,14px) }
+  .meter { width:84%; height:5px }
+  .heading { gap:8px }
+  .heading h2 { font-size:22px }
+  .heading p { font-size:13px }
+  .hand { --g:clamp(16px,2.6cqh,26px); grid-template-columns:repeat(2,auto) }
+  .slot { width:min(calc((100cqw - var(--g) - 12px)/2),calc((100cqh - 30px - var(--g))*5/14)) }
+  .dock { grid-template-columns:minmax(0,1fr); font-size:clamp(14px,3.8cqw,17px) }
+  .gear { --rack:clamp(60px,9.6cqh,88px) }
+  .method { gap:4px }
+  .outcome { font-size:14px }
+}
+@container screen (max-width:365px) {
+  .method { font-size:14px }
+
+  .heading p { font-size:12px }
+}
+@container screen (max-height:680px) {
+  .board { --gap:3px; padding-block:2px 6px }
+  .heading { padding-top:1px }
+  .pile { gap:2px; padding-top:4px }
+  .pile-head { font-size:12px }
+}
+/* Paisagem */
+@container screen (min-width:500px) and (max-height:540px) and (aspect-ratio > 1) {
+  .board {
+    --rail:clamp(206px,30cqw,310px); --gap:clamp(4px,1.5cqh,10px);
+    --pad:clamp(10px,2cqw,24px); padding-block:2px 6px;
+    grid-template-columns:minmax(0,1fr) var(--rail); grid-template-rows:auto minmax(209px,1fr);
+    column-gap:var(--pad)
+  }
+  .top { display:contents }
+  .brand,.themes,.utility,.stats { grid-row:1 }
+  .brand { grid-column:1; margin:0; justify-self:start; font-size:23px }
+  .brand span { display:none }
+  .brand svg { width:27px; height:30px }
+  .utility { grid-column:2; align-self:center }
+
+
+  .utility { justify-self:end }
+  .help { margin-right:44px }
+  .stats { grid-column:1; margin-left:32px; border:none; padding:4px 0 }
+  .stat,.stat:last-child { flex:1; display:block; text-align:center }
+  .stat svg { display:none }
+  .stat:first-child { text-align:center }
+  .stat:first-child b:before { content:'♥ '; color:#ff9182 }
+  .stat b { font-size:clamp(15px,2.1cqw,20px) }
+  .stat small { font-size:clamp(12px,1.65cqw,14px) }
+  .meter { width:80%; margin:5px auto 0; height:4px }
+  .table,.dock { margin-top:var(--gap); border-top:1px solid var(--line) }
+  .heading { padding-top:var(--gap); gap:9px }
+  .heading h2 { font-size:clamp(20px,2.9cqw,26px) }
+  .heading p { font-size:14px }
+  .hand { grid-template-columns:repeat(4,auto); --g:clamp(9px,1.6cqw,16px) }
+  .slot { width:min(calc((100cqw - 3 * var(--g) - 14px)/4),calc((100cqh - 30px)*5/7)) }
+  .dock { grid-template-columns:1fr; grid-template-rows:auto auto auto auto; align-content:space-evenly; font-size:clamp(14px,1.85cqw,17px) }
+  .gear { --rack:clamp(52px,20cqh,88px); gap:7px }
+  .equip { padding:3px; gap:4px }
+  .attack { width:44px }
+  .attack svg { width:42px }
+  .pile { gap:2px; padding:4px 5px 0 }
+  .methods { gap:5px }
+  .method { min-height:clamp(48px,16cqh,68px); gap:4px; font-size:14px }
+  .method:enabled { gap:6px }
+  .method > .icon { width:clamp(30px,4cqw,40px); padding:2px }
+  .method.unarmed > .icon { padding:4px }
+  /* Reservar 80 px para quatro cantos, 44 para atacar e 31 para bordas e espaços. */
+  .equipped-card { max-height:calc((var(--rail) - 155px) * 1.4) }
+  .outcome { font-size:clamp(12px,1.65cqw,15px) }
+  .outcome b { font-size:1.07em }
+  .buttons { gap:5px }
+}
+@container screen (min-width:500px) and (max-width:690px) and (max-height:540px) and (aspect-ratio > 1) {
+
+  .brand { display:none }
+  .stats { margin-left:0 }
+  .stat b { font-size:15px }
+  .stat small { font-size:12px }
+  .heading p { font-size:12px }
+  .method { font-size:13px; gap:2px }
+  .outcome { font-size:12px }
+}
+#compare { font:14px/1.4 var(--font-sans,system-ui); color:var(--foreground,inherit); display:grid; gap:18px; padding-bottom:4px }
+/* Os retratos mantêm a paleta ao sair da carta durante o arraste. */
+.clubs { color:#123839; --facet:#347c68; --glint:#ffbd52; --halo:#78ab75 }
+.spades { color:#29233f; --facet:#685198; --glint:#75eee1; --halo:#9981be }
+.facet { fill:var(--facet) }
+.glint { fill:var(--glint) }
+.light { fill:#fff1ce }
+.bestiary { display:grid; gap:10px; grid-template-columns:repeat(2,minmax(0,1fr)); margin-top:12px }
+.bestiary > div { color:#172d31; aspect-ratio:5/7; background:#f9efd7; border-radius:6%; min-width:0 }
+.bestiary svg { width:100%; height:100% }
+#collection { color:var(--foreground,inherit); font:14px/1.3 var(--font-sans,system-ui); max-width:800px; margin:auto }
+[data-arsenal] #collection { max-width:540px }
+#collection nav { display:grid; grid-template-columns:repeat(4,1fr); gap:4px }
+#collection nav button { font-size:clamp(12px,3.4vw,15px); padding:0 2px }
+#collection nav button[aria-pressed=true] { background:var(--primary,#185545); color:var(--primary-foreground,white) }
+#collection output { display:block; font-size:14px; margin:12px 0; text-align:center }
+#collection .samples { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(6px,1.4vw,14px) }
+#collection .samples button { min-width:0; padding:0; aspect-ratio:5/7; border-radius:6%; background:#f9efd7; color:#a22f21 }
+#collection .samples button:nth-child(13) { grid-column:2 }
+#collection .samples svg { width:100%; height:100% }
+#collection .samples button:is([data-sound$="♠"],[data-sound$="♣"]) { color:#172d31 }
+#collection .samples .heard { outline:3px solid var(--ring,#42ae94); outline-offset:1px }
+#collection header { display:flex; gap:8px; justify-content:space-between; align-items:center }
+#collection button { padding:6px 12px; border-radius:8px; background:var(--secondary,#e7e7e7); color:var(--foreground,#222); font-weight:bold }
+#collection .bestiary { --columns:6; grid-template-columns:repeat(var(--columns),minmax(0,1fr)); gap:clamp(5px,1.35vw,12px) }
+#collection .bestiary > div:nth-last-child(2) { grid-column:calc(var(--columns)/2) }
+#collection.large .bestiary { --columns:4 }
+#collection .items { grid-template-columns:repeat(3,minmax(0,1fr)); max-width:540px; margin:12px auto 0; gap:clamp(6px,1.4vw,14px) }
+#collection.large .items { grid-template-columns:repeat(2,minmax(0,1fr)) }
+[data-healing] #collection { max-width:540px }
+[data-healing] #collection.large { max-width:640px }
+@media(max-width:620px) {
+  #collection .bestiary { --columns:4 }
+  #collection.large .bestiary { --columns:2 }
+}
+.items { display:grid; grid-template-columns:repeat(9, minmax(72px,1fr)); gap:6px; overflow-x:auto; padding-bottom:5px }
+.items > div { min-width:0; color:#a22f21; background:#f9efd7; border-radius:6%; aspect-ratio:5/7 }
+.items svg { width:100%; height:100% }
+@media (max-width:715px) {
+  #compare > .items { width:min(100%,330px); grid-template-columns:repeat(3,1fr); margin:auto }
+}
+.rules details { min-width:0 }
+.rules summary { color:var(--gold); font-weight:bold; cursor:pointer }
+.rules .items { grid-template-columns:repeat(3,1fr); margin:12px 0 }
+.rules .paper { width:100%; min-width:0 }
+#compare figure { margin:0; min-width:0 }
+#compare figcaption { display:flex; align-items:center; justify-content:space-between; gap:6px; margin:0 auto 5px; max-width:var(--width) }
+#compare figcaption b { font-size:15px }
+#compare figcaption span { font-size:13px; opacity:.85 }
+#compare .frame { margin:auto; max-width:var(--width); border-radius:var(--radius,12px); overflow:auto }
+#compare .screen { transform-origin:top left; width:var(--width); height:var(--height) }
+#compare .ruler { display:flex; align-items:center; gap:6px }
+#compare .zoom { padding:6px 10px; background:var(--secondary,#e7e7e7); color:var(--foreground,#222); font-size:13px; font-weight:600; border-radius:6px }
+.screen.classic { --ink:#fffffa; --serif:Arial,sans-serif }
+.pref,.toggles label,.sounds { display:flex; justify-content:space-between; align-items:center; gap:10px }
+.settings .paper button { background:none; color:var(--ink); width:auto; font-size:14px; border-radius:8px }
+.settings .paper .close { font:25px Arial; color:var(--dim) }
+.settings .sub { font-size:13px; color:var(--dim); font-weight:normal; display:block; line-height:1.25 }
+.settings .themes { border:1px solid var(--line) }
+.settings .themes button { padding:0 13px; min-width:60px }
+.settings .themes button[aria-pressed=true] { background:var(--gold); color:#152423 }
+.settings .pref { margin:8px 0 15px }
+.settings .paper h3,.settings .pref strong { font:bold 15px Arial; margin:0 }
+.felts { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin:9px 0 14px }
+.settings .paper .felts button { font-size:12px; color:var(--dim); text-align:center; padding:0 }
+.felts i { border-radius:7px; display:grid; place-items:center; width:100%; height:38px; margin-bottom:6px; border:1px solid #ffffff55 }
+.felts [aria-pressed=true] i { outline:2px solid var(--gold); outline-offset:0 }
+.felts [aria-pressed=true] i:after { content:'✓'; font: bold 20px Arial; color:#fff }
+.toggles label { min-height:46px; border-top:1px solid var(--line); cursor:pointer; font-weight:bold; font-size:15px }
+.toggles input { appearance:none; margin:0; width:44px; height:25px; border:1px solid #ffffff85; border-radius:20px; padding:3px; background:#ffffff19; flex:none; cursor:pointer }
+.toggles input:before { content:''; display:block; width:17px; height:17px; border-radius:50%; background:var(--ink) }
+.toggles input:checked { background:var(--gold); border-color:var(--gold) }
+.toggles input:checked:before { background:#142823; transform:translateX(19px) }
+input:disabled { opacity:.45 }
+.sounds { gap:6px; padding:4px 0 8px }
+.sounds select,.settings .paper .listen { font:14px Arial; min-height:44px; background:var(--wash); color:var(--ink); padding:0 10px; border:1px solid var(--line); border-radius:8px; min-width:0 }
+.sounds select { flex:1 }
+.settings .notice { font:13px/1.35 Arial; color:var(--dim); margin:8px 0 0 }
+@container screen (max-width:760px) {
+  .open-settings span { display:none }
+  .open-settings { padding:0 }
+}
+@container screen (max-width:355px) {
+  .settings .paper { padding:8px 12px 13px }
+  .settings .paper .felts button { font-size:11px }
+  .settings .themes button { padding:0 9px }
+}
+@container screen (min-width:500px) and (max-height:540px) and (aspect-ratio > 1) {
+  .brand span { display:none }
+  .open-settings { justify-self:end; margin-right:88px; padding:0 }
+  .open-settings span { display:none }
+  .settings .inside { display:grid; grid-template-columns:1fr 1.08fr; gap:18px }
+  .settings .pref { margin:0 0 9px }
+  .settings .themes { margin:0 }
+  .settings .themes button { padding:0 6px; min-width:50px }
+  .settings .paper .felts button { font-size:11px }
+  .felts { margin-bottom:0 }
+  .settings .notice { margin:3px 0 0 }
+  .toggles label { min-height:44px }
+  .settings .bar { margin-bottom:4px }
+}
+/* A mesa usa o mesmo metal e o mesmo pergaminho das cartas. */
+.screen {
+  --gold:#ffda8c; --ink:#fff3d7; --dim:#c6d7d1; --line:#af966154;
+  --deep:#0d2025; --wash:#233c3e; --rim:#a5824e;
+  --metal:linear-gradient(#ffeba6,#efb854 52%,#d79134);
+  --raised:linear-gradient(#294346,#172d31);
+  --pattern:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='88' height='88'%3E%3Cg fill='none' stroke='%23a4e2cb' stroke-opacity='.042'%3E%3Cpath d='M44 0 88 44 44 88 0 44Z M44 9 79 44 44 79 9 44Z'/%3E%3C/g%3E%3Cpath fill='%23ffe5aa' fill-opacity='.07' d='m44 37 1.5 5.5L51 44l-5.5 1.5L44 51l-1.5-5.5L37 44l5.5-1.5Z'/%3E%3C/svg%3E");
+  --felt:radial-gradient(ellipse at 50% 45%,#215653,#123737 58%,#081d24);
+  background:var(--pattern),var(--felt);
+  box-shadow:inset 0 0 70px #03111655;
+}
+.screen[data-felt=green] { --felt:radial-gradient(ellipse,#186848,#073628) }
+.screen[data-felt=wine] { --felt:radial-gradient(ellipse,#793347,#2e0f22) }
+.screen[data-felt=night] { --felt:radial-gradient(ellipse,#354079,#10152f) }
+.screen.classic { --pattern:linear-gradient(#0000,#0000) }
+.board { position:relative; --margin:max(var(--pad),calc((100cqw - 1280px)/2 + var(--pad))) }
+.brand {
+  font-family:Georgia,"Liberation Serif",serif; font-variant:small-caps; letter-spacing:.035em;
+  color:#ffe4a2; text-shadow:0 2px 1px #070e11; gap:7px
+}
+.brand svg { filter:drop-shadow(0 2px 2px #0008); width:1.18em; height:1.3em }
+.top { border:none; gap:6px }
+.utility,.buttons button:not(.go),.paper .undo,.paper .close {
+  background:var(--raised); color:var(--gold); border:1px solid var(--rim); border-radius:9px;
+  box-shadow:inset 0 0 0 2px #091b1e, inset 0 3px 2px #ffeab536,0 2px 0 #031215;
+}
+.utility { border-radius:50%; width:44px; height:44px; padding:0 }
+.open-settings span { display:none }
+.utility svg,.buttons svg,.undo svg,.close svg { width:21px; height:21px; filter:drop-shadow(0 1px #0009) }
+.undo svg,.redo svg { width:26px; height:26px }
+.redo svg { transform:scaleX(-1) }
+.stats { border-block:1px solid var(--line); position:relative; isolation:isolate }
+.stats::before,.dock::before {
+  content:''; position:absolute; inset:0 calc(-1 * var(--margin)); background:linear-gradient(#091b21e8,#08191ef7); z-index:-1; pointer-events:none
+}
+.stat+.stat:before {
+  content:''; position:absolute; top:0; bottom:0; left:0; width:1px;
+  background:linear-gradient(transparent,#dabb7d88,transparent)
+}
+.stat b { color:#ffebbf; letter-spacing:.01em }
+.stat small { margin-top:2px }
+.stat svg { width:32px; height:32px; filter:drop-shadow(0 2px 2px #0009) }
+.stat .life { color:#ffdbcb }
+.meter { background:#412129; box-shadow:0 0 0 1px #030f13,0 0 0 2px #ac8261; height:8px; position:relative }
+.meter i { background:linear-gradient(#ff9573,#ec5549 52%,#bc3242) }
+.meter:before { content:''; position:absolute; inset:0; background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),#310e2470 calc(10% - 1px) 10%) }
+.heading h2 { color:#ffdfa0; text-shadow:0 2px #041b1e; white-space:nowrap }
+.heading p { font-weight:500; color:#ebefde }
+.steps { display:flex; gap:6px; padding:0 3px }
+.steps i { width:10px; height:10px; background:var(--metal); transform:rotate(45deg); box-shadow:0 0 0 1px #78481f,0 0 0 2px #ffda8c70 }
+.steps .spent { background:#0c2123; box-shadow:0 0 0 1px #c4b58599 }
+.buttons button:disabled:not(.go) { background:#06141955; box-shadow:none; border-color:#c1d2c340; color:#819996 }
+.slot { border-radius:7cqw; box-shadow:inset 0 0 0 1px #debf773d,inset 0 3px 12px #07162288; background:#06171844 }
+.slot:empty::before {
+  content:'♠'; font:clamp(32px,32cqw,64px) Georgia; color:#fff7d512; display:grid; place-items:center; position:absolute; inset:0
+}
+.hand:not(:has(.dragging)) .card[aria-pressed=true] {
+  outline:2px solid #ffdc81; outline-offset:3px;
+  box-shadow:0 0 0 4px #996426,0 0 19px #f8bf4a77,0 6px 10px #0005;
+}
+.hand:not(:has(.dragging)) .card[aria-pressed=true]::after {
+  color:#3c210b; background:var(--metal); border-color:#ffe395; box-shadow:0 0 0 2px #613611,0 2px 4px #0008;
+  top:2px
+}
+.dock { position:relative; isolation:isolate; border-color:#ab854c; padding-top:calc(var(--gap) + 2px) }
+.dock:before { bottom:clamp(-28px,-2cqh,-10px); background:linear-gradient(#132c30,#08191e); box-shadow:inset 0 2px 0 #b8894b42 }
+.dock:after {
+  content:''; position:absolute; z-index:-1; top:-5px; left:calc(50% - 4px); width:8px; height:8px;
+  transform:rotate(45deg); background:var(--metal); box-shadow:0 0 0 2px #12242a,0 0 0 3px #ad884d
+}
+.equip,.pile { background:#08181f; border-color:#786848; box-shadow:inset 0 2px 8px #0009,0 1px #eed79629 }
+.equip { border-color:#b68c4b }
+.pile-head strong { font-weight:600; color:#dcc9aa }
+.attack svg { background:radial-gradient(circle at 48% 22%,#e9713c,#ab3024 55%,#631921 78%); border-color:#ffe196 }
+.method {
+  border:1px solid #7e8270; background:var(--raised); color:var(--ink);
+  box-shadow:inset 0 1px #f4e8c133,0 2px 0 #020b0d;
+}
+.method.target,.buttons .escape[aria-pressed=true] {
+  border:1px solid #ffdb8a; background:linear-gradient(165deg,#644522,#372818);
+  box-shadow:inset 0 0 0 2px #342013,inset 0 0 0 3px #c79042,0 2px 0 #050f11;
+}
+.method:disabled { box-shadow:none; border:1px solid #61747288; background:#091b20; color:#bfd1c9 }
+.method.armed > .icon { border:1px solid #e6bf77 }
+.method.unarmed > .icon { color:#fbe1b4; background:#0e2226; border:1px solid #aa8c60 }
+.outcome b { color:var(--ink) }
+.outcome .after b { color:#ffdb88 }
+.buttons .go,.screen .paper .primary {
+  display:flex; justify-content:center; align-items:center; gap:8px; position:relative;
+  border:1px solid #ffe296; border-radius:9px; background:var(--metal); color:#392009;
+  font:bold clamp(18px,2cqw,22px) Georgia,"Liberation Serif",serif; letter-spacing:.01em;
+  box-shadow:inset 0 0 0 2px #ffe397,inset 0 0 0 3px #ad6a24,0 3px #8f551d,0 5px 6px #020f1199;
+  text-shadow:0 1px #fff1bd77;
+}
+.buttons .go svg,.paper .primary svg { width:1.2em; height:1.2em; filter:none }
+.go:enabled::before,.go:enabled::after,.paper .primary::before,.paper .primary::after {
+  content:''; position:absolute; width:6px; height:6px; transform:rotate(45deg); background:#8f541a; left:13px;
+}
+.go:enabled::after,.paper .primary::after { left:auto; right:13px }
+.buttons .go:disabled { box-shadow:none; background:#23383c; color:#b4c6c3; border:1px solid #495e5d; text-shadow:none }
+@container actions (max-width:319px) {
+  .buttons button:not(.go) { font-size:13px; gap:4px }
+  .buttons .escape svg { width:19px; height:19px }
+}
+@container actions (max-width:280px) {
+  .buttons .go { font-size:16px; gap:6px }
+  .buttons .undo svg,.buttons .redo svg { width:23px; height:23px }
+}
+.board button:enabled:not(.card):active,.paper button:enabled:active { transform:translateY(1px); filter:brightness(.94) }
+@media (prefers-reduced-motion:no-preference) {
+  .board button:not(.card),.paper button { transition:filter .15s, transform .1s }
+  .card:not(.dragging) { transition:box-shadow .12s }
+}
+/* Faixa única em mesas largas. */
+@container screen (min-width:900px) and (height > 540px) {
+  .board {
+    --pad:clamp(22px,4cqw,52px);
+    grid-template-columns:auto minmax(0,1fr) repeat(3,44px);
+    grid-template-rows:auto minmax(238px,1fr) auto; column-gap:8px;
+    padding-top:0
+  }
+  .top { display:contents }
+  .brand,.utility,.stats { grid-row:1; align-self:center }
+  .brand { font-size:clamp(25px,2.55cqw,35px) }
+  .stats { grid-column:2; padding-block:clamp(12px,2cqh,26px); margin:0 1.6cqw; border:none; isolation:auto }
+  .stat { gap:7px }
+  .stat b { font-size:clamp(18px,1.8cqw,23px) }
+  .stat small { font-size:clamp(12px,1.03cqw,14px) }
+  .meter { width:9cqw; max-width:146px }
+  .table,.dock { grid-column:1/-1 }
+  .table { position:relative; isolation:isolate; border-top:1px solid var(--rim) }
+  .table::before { content:''; position:absolute; inset:-20cqh calc(-1 * var(--margin)) 100%; background:#07171cea; z-index:-1; pointer-events:none }
+  .brand,.stats,.utility { z-index:1 }
+  .stats:before { display:none }
+  .hand { --g:clamp(20px,2.6cqw,42px) }
+  .slot { width:min(calc((100cqw - 3 * var(--g) - 24px)/4),calc((100cqh - 50px)*5/7),290px) }
+  .heading { padding-top:clamp(10px,2cqh,20px) }
+  .gear { --rack:clamp(74px,11cqh,104px) }
+  .methods { gap:14px }
+  .method { min-height:clamp(60px,9cqh,80px); font-size:clamp(16px,1.5cqw,20px); gap:14px }
+  .method > .icon { width:clamp(40px,6cqh,54px) }
+  .outcome { font-size:clamp(15px,1.28cqw,19px) }
+  .outcome b { font-size:1.19em }
+}
+@container screen (max-width:899px) {
+  .brand { font-size:clamp(22px,6cqw,28px) }
+  .stat b { font-size:clamp(16px,4.4cqw,21px) }
+  .stat svg { width:25px; height:25px }
+  .utility { position:relative; background:none; border:0; box-shadow:none }
+  .utility::before {
+    content:''; position:absolute; inset:3px; border:1px solid var(--rim); border-radius:50%;
+    background:var(--raised); box-shadow:inset 0 0 0 2px #0a1a20,0 2px 2px #0007
+  }
+  .top { gap:0 }
+}
+@container screen (max-width:760px) and (height > 540px) {
+  .stat:first-child { padding-left:2px; flex:1.08 }
+  .stat:first-child b:before { content:none }
+  .stat { display:flex; gap:5px }
+  .stat small { font-size:clamp(12px,3.2cqw,14px) }
+  .stat:first-child svg { display:block; width:clamp(20px,6cqw,30px); height:auto; aspect-ratio:1 }
+  .stat .meter { width:clamp(51px,15.5cqw,92px); height:6px; margin:6px 0 3px }
+  .heading h2 { font-size:clamp(20px,5.8cqw,26px) }
+  .steps { gap:5px }
+  .steps i { width:7px; height:7px }
+  .hand { --g:clamp(14px,2.1cqh,25px) }
+  .slot { width:min(calc((100cqw - var(--g) - 14px)/2),calc((100cqh - 28px - var(--g))*5/14)) }
+}
+@container screen (max-width:364px) {
+  .heading { gap:5px }
+  .heading .steps { display:none }
+  .brand { font-size:20px; gap:5px }
+}
+@container screen (max-height:680px) and (height > 540px) {
+  .board { padding-block:0 7px }
+  .dock::before { bottom:-7px }
+  .stats { padding-block:5px }
+  .gear { --rack:56px }
+  .dock { padding-top:4px }
+  .outcome { min-height:38px; font-size:13px; line-height:1.22 }
+}
+@container screen (min-width:500px) and (max-height:540px) and (aspect-ratio > 1) {
+  .board { --rail:clamp(216px,31cqw,324px); padding-bottom:8px }
+  .stats::before { display:none }
+  .stats { border:none }
+  .stat:first-child { flex:1.08 }
+  .stat b { font-size:clamp(15px,2.1cqw,20px) }
+  .utility { margin-block:0 }
+  .table { border-color:var(--rim) }
+  .dock:before { inset:-20cqh calc(-1 * var(--margin)) -8px calc(-.5 * var(--pad)); border-left:1px solid var(--rim) }
+  .dock { isolation:auto; border-color:var(--rim) }
+  .dock:after { display:none }
+  .heading { gap:8px }
+  .steps i { width:7px; height:7px }
+  .method { gap:3px }
+  .gear { --rack:clamp(54px,19cqh,88px) }
+}
+@container screen (max-width:750px) and (max-height:540px) and (aspect-ratio > 1) {
+  .heading .steps { display:none }
+  .method { gap:2px; font-size:13px }
+  .stat small { font-size:11px }
+  .stat b { font-size:14px }
+}
+@container screen (min-width:500px) and (max-height:350px) {
+  .board { --gap:3px }
+  .method { min-height:44px }
+  .outcome { min-height:36px }
+  .gear { --rack:54px }
+}
+@container screen (min-width:761px) and (aspect-ratio < 1) {
+  .hand { grid-template-columns:repeat(2,auto); --g:clamp(16px,2cqh,28px) }
+  .slot { width:min(calc((100cqw - var(--g) - 20px)/2),calc((100cqh - 44px - var(--g))*5/14)) }
+}
+@container screen (max-width:540px) and (max-height:540px) and (aspect-ratio > 1) {
+  .hand:not(:has(.dragging)) .card[aria-pressed=true]::after { left:74% }
+}
+/* Em telas baixas, a sala divide o topo com o brasão e os três controles. */
+@container screen (max-width:499px) and (max-height:600px) {
+  .board {
+    --gap:2px; padding-block:0 6px;
+    grid-template-columns:auto minmax(0,1fr) repeat(3,44px);
+    grid-template-rows:44px auto minmax(157px,1fr) auto
+  }
+  .top,.table { display:contents }
+  .brand,.utility { grid-row:1 }
+  .brand span,.heading .steps { display:none }
+  .heading { grid-area:1/2; padding:0 0 0 6px; flex-direction:column; align-items:start; justify-content:center; gap:0 }
+  .heading h2 { font-size:18px }
+  .heading p,.stat small { font-size:12px }
+  .stats,.hand,.dock { grid-column:1/-1 }
+  .stats { padding-block:1px }
+  .stat b { font-size:15px }
+  .hand { --g:12px }
+  .slot { width:calc((100cqh - 21px - var(--g))*5/14) }
+  .gear { --rack:54px }
+  .dock { padding-top:3px }
+  .dock::before { bottom:-6px }
+  .buttons { row-gap:5px }
+  .outcome { min-height:34px; font-size:13px; line-height:1.2 }
+}
+/* Painéis do manual, preferências e resultado. */
+.info { background:#020d12c9; backdrop-filter:blur(3px); z-index:4 }
+.screen .paper {
+  --edge:clamp(12px,3.6cqw,22px);
+  width:min(100%,440px); max-width:none; padding:12px var(--edge) 18px;
+  background:linear-gradient(155deg,#203b3c,#0c2128 60%); color:#fff3d7;
+  border:1px solid #e3bc72; border-radius:15px;
+  box-shadow:inset 0 0 0 4px #0a191f,inset 0 0 0 5px #9f844e99,0 18px 56px #0009;
+}
+.paper .bar { display:flex; align-items:center; gap:10px; margin-bottom:12px; border-bottom:1px solid var(--line); padding-bottom:8px }
+.paper .bar>svg { width:25px; height:28px; color:var(--gold) }
+.paper h2 { font:bold clamp(21px,5.9cqw,26px) Georgia,serif; color:#ffe2a0 }
+.paper .bar .close { width:44px; color:var(--gold); margin-left:auto; background:var(--raised); display:grid; place-items:center }
+.paper .close svg { width:17px; height:17px }
+.paper .primary { width:100%; margin-top:12px; font-size:18px }
+.settings .themes { background:#071b21; border-color:#706241 }
+.settings .themes button { display:flex; gap:6px; align-items:center; justify-content:center }
+.themes svg { width:21px; height:30px; border-radius:2px; box-shadow:0 1px 2px #0006; background:#fff4da; color:#a22f21 }
+.settings .themes button[aria-pressed=true],.toggles input:checked { background:var(--metal); color:#361f0f }
+.settings .paper h3,.settings .pref strong { color:#ffdda0 }
+.settings .paper .felts i { background-image:var(--pattern),radial-gradient(#ffffff15,#0004); height:46px }
+.settings .paper .felts button[aria-pressed=true] { color:var(--gold) }
+.toggles label { justify-content:start }
+.toggles label svg,.listen svg { width:20px; height:20px; color:#e7c98c; flex:none }
+.toggles label input { margin-left:auto }
+.toggles input:not(:checked) { background:#071b21; border-color:#82795e }
+.toggles input:before { background:#f5dbc1 }
+.sounds select { width:0; background:#06191d; border-color:#5c6352 }
+.settings .paper .listen { display:flex; align-items:center; gap:6px; color:#ffe4a9; font-weight:bold; background:var(--raised); border-color:var(--rim) }
+.settings .notice { border-top:1px solid var(--line); padding-top:10px }
+.app-access { display:flex; align-items:center; gap:8px; justify-content:space-between }
+.app-access:has(> :not([hidden])) { margin-top:8px; border-top:1px solid var(--line); padding-top:8px }
+.app-access .offline { font:14px/1.3 Arial; margin:0; color:var(--dim) }
+.settings .paper .install { flex:none; width:auto; margin:0 0 0 auto; padding:0 28px; font-size:16px }
+@container screen (max-height:630px) {
+  .settings .paper:has(.app-access > :not([hidden])) .notice:not([data-error]) { display:none }
+  .settings .app-access { padding:2px 0 0; margin:0 }
+  .settings .paper .felts i { height:35px }
+  .settings .paper .bar { margin-bottom:4px; padding-bottom:3px }
+}
+.paper .guide { display:grid; grid-template-columns:40px 1fr; gap:10px; align-items:center; margin-block:12px }
+.guide svg { width:40px; height:56px; background:#f9efd7; color:#a22f21; border-radius:4px; transform:rotate(-5deg) }
+.guide .foe { color:#172d31 }
+.paper .guide p { margin:0; font-size:14px; color:#dbe6dd }
+.guide strong { display:block; font-size:15px; color:var(--gold) }
+.rules summary { display:flex; align-items:center; gap:9px; min-height:44px; border-top:1px solid var(--line); list-style:none }
+.rules summary::-webkit-details-marker { display:none }
+.rules summary:after { content:'+'; margin-left:auto; font-size:20px }
+.rules details[open] summary:after { content:'−' }
+.rules details p { color:#dbe6dd; font-size:14px }
+.rules .paper { max-height:calc(100cqh - 24px); display:flex; flex-direction:column }
+.rules .manual { overflow-y:auto; scrollbar-width:thin; scrollbar-color:#b69862 #13282b; padding:2px 6px 2px 3px }
+.rules .primary { flex:none }
+.rules .bar { position:sticky; z-index:1; top:-12px; background:#183337; padding-block:8px }
+.rules .paper:has(details[open]) .bar { box-shadow:0 2px 5px #051a1f88 }
+.end .paper {
+  text-align:center; padding:24px var(--edge);
+  display:grid; grid-template-columns:52px minmax(0,1fr); column-gap:10px
+}
+.end .paper > :not(button) { grid-column:1/-1 }
+.end .primary { margin-top:0 }
+.end .seal { width:72px; height:72px; background:radial-gradient(#9f392b,#4d151d); padding:12px; margin:0 auto 12px; border-radius:50%; border:2px solid var(--gold); box-shadow:inset 0 0 0 4px #481d1e,0 3px 8px #0006 }
+.end .totals { display:flex; margin-block:16px; padding:12px 0; border-block:1px solid var(--line) }
+.totals div { flex:1; color:var(--dim); font-size:14px }
+.totals b { display:block; font:bold 26px Georgia,serif; color:var(--gold) }
+.end p { color:#dce7de }
+@container screen (max-width:355px) {
+  .settings .themes button { font-size:13px; gap:4px; padding:0 7px }
+  .toggles label { font-size:14px }
+  .paper .bar { gap:6px }
+}
+@container screen (min-width:500px) and (max-height:540px) and (aspect-ratio > 1) {
+  .settings .paper { width:min(100%,720px); padding:6px 14px 10px }
+  .settings .paper .notice { font-size:12px; padding-top:4px }
+  .settings .paper .bar { padding:0; margin-bottom:6px }
+  .settings .themes button { padding:0 5px; gap:4px; font-size:13px }
+  .settings .notice { margin:0; padding-top:5px }
+  .end .paper { padding:14px }
+  .end .seal { width:46px; height:46px; padding:7px; margin-bottom:6px }
+  .end p,.end .totals { margin:6px 0 }
+  .end .totals { padding:5px 0 }
+  .end .undo,.end .primary { margin-top:6px; font-size:16px }
+}
+.screen .equipped-card.empty { background:#153037; border:1px dashed #c29b62; color:#dfc688 }
+.equipped-card.empty svg { padding:16% }
+.rules .tips { border-left:2px solid var(--rim); padding-left:12px }
+.rules .tips p { color:var(--dim); font-size:14px; margin-block:5px }
+
+
+/* A barra é do editor. Só o tabuleiro usa o tema do jogo. */
+#pe {
+  --pe-width: 414px;
+  --pe-gap: 8px;
+  --pe-action: var(--primary, #164c47);
+  --pe-on-action: var(--primary-foreground, #fff);
+  display: flex;
+  flex-direction: column;
+}
+#pe-source {
+  order: 1;
+  container: screen / inline-size;
+  border-radius: var(--radius, 16px);
+  overflow: clip;
+}
+#pe > .pe-bar { gap: 6px }
+#pe > .pe-bar:first-child {
+  position: sticky;
+  top: 0;
+  background: var(--background, Canvas);
+  z-index: 5;
+}
+#pe-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 56px;
+  flex-basis: 56px;
+}
+#pe-title::before {
+  content: '';
+  width: 13px;
+  height: 18px;
+  border: 1.6px solid;
+  border-radius: 4px;
+  background: linear-gradient(currentColor 0 0) center bottom 2px / 5px 1px no-repeat;
+}
+#pe .pe-bar > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 12px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+#pe .pe-bar > button::before {
+  content: '';
+  width: 17px;
+  height: 17px;
+  background: currentColor;
+  mask: var(--icone) center / contain no-repeat;
+}
+#pe-copy { --icone: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round'%3E%3Crect x='8' y='8' width='13' height='13' rx='3'/%3E%3Cpath d='M4 16a2 2 0 0 1-2-2V5a3 3 0 0 1 3-3h9a2 2 0 0 1 2 2'/%3E%3C/svg%3E") }
+#pe-undo { --icone: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m8 4-6 6 6 6M3 10h11a7 7 0 0 1 7 7v3'/%3E%3C/svg%3E") }
+#pe-mode { --icone: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 5l4 4M4 16 17 3q1-1 2 0l2 2q1 1 0 2L8 20l-5 1z'/%3E%3C/svg%3E") }
+#pe.editing #pe-mode { --icone: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 12 5 5L20 6'/%3E%3C/svg%3E") }
+#pe #pe-restore > button::before { display: none }
+#pe-restore { margin-bottom:0 }
+#pe-restore > button { font-size: 13px }
+#pe-help:empty, #pe.editing #pe-help { display:none }
+#pe.editing::before {
+  content: 'Arraste para mover. Toque para ajustar ou remover.';
+  order:1;
+  margin-top:8px;
+  font-size:13px;
+  color:color-mix(in srgb,var(--pe-ink) 85%,transparent);
+}
+#pe .board {
+  height: auto;
+  width: 100%;
+  padding: 12px;
+  --gap: var(--pe-gap);
+  --pad: 12px;
+  --margin: var(--pad);
+  background: linear-gradient(transparent 58%, #071b21c4);
+}
+#pe .board.original::before, #pe .board.original::after {
+  content:'';
+  position:absolute;
+  z-index:-1;
+  grid-row:18/-1;
+  inset:-6px 0 -12px;
+  background:linear-gradient(#132c30,#08191e);
+  border-top:1px solid #ab854c;
+}
+#pe .board.original::after {
+  width:8px;
+  height:8px;
+  inset:-10px auto auto calc(50% - 4px);
+  transform:rotate(45deg);
+  border:0;
+  background:var(--metal);
+  box-shadow:0 0 0 2px #12242a,0 0 0 3px #ad884d;
+}
+#pe [data-item] > :is(.brand, .heading, .equip, .pile, .methods, .outcome) { height:100% }
+#pe .board .brand {
+  justify-content: start;
+  font-size: clamp(17px, 13cqw, 26px);
+  gap: 5px;
+}
+#pe .board .atalhos { display:flex; align-items:center; justify-content:end }
+#pe .board .utility { flex:0 0 44px }
+#pe .board .utility::before {
+  position: absolute;
+  inset: 4px;
+}
+#pe .medida { display:grid; align-items:center; position:relative; isolation:isolate }
+#pe .medida::before {
+  content: '';
+  position: absolute;
+  inset: 0 -4px;
+  background: #081b20d9;
+  z-index: -1;
+  border-block: 1px solid var(--line);
+}
+#pe .medida::after {
+  content: '';
+  position: absolute;
+  inset: 7px -4px 7px auto;
+  width: 1px;
+  background: linear-gradient(transparent, #b49669, transparent);
+}
+#pe [data-item=cura]::after { display:none }
+#pe .stat {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  gap:4px;
+  padding:0;
+}
+#pe .stat b { font-size:clamp(14px,20cqw,19px); line-height:1.05 }
+#pe .stat small { font-size:clamp(11px,14.5cqw,14px) }
+#pe .stat svg, #pe .stat b::before { display:none }
+#pe .health { text-align:left }
+#pe .health svg { display:block; width:clamp(15px,25cqw,25px); height:auto; aspect-ratio:1 }
+#pe .meter { width:100%; height:6px; margin:5px 0 3px }
+@container (width < 72px) {
+  #pe .health { gap:3px }
+  #pe .stat small { font-size:10.5px }
+}
+#pe .heading { padding:0; gap:9px; align-items:center }
+#pe .heading h2 { font-size:clamp(18px,6.2cqw,24px) }
+#pe .heading p { font-size:clamp(12px,3.7cqw,15px) }
+#pe .heading .steps { display:flex }
+#pe .steps i { width:7px; height:7px }
+@container (width < 238px) {
+  #pe .heading .steps { display:none }
+}
+#pe .hand {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:0;
+  place-items:center;
+}
+#pe .slot {
+  grid-column:1/-1;
+  width:min(100cqw - 8px, (100cqh - 14px) * 5 / 7);
+  margin-top:2px;
+}
+#pe .original :is([data-item=carta1], [data-item=carta3]) .slot { justify-self:end; margin-right:5px }
+#pe .original :is([data-item=carta2], [data-item=carta4]) .slot { justify-self:start; margin-left:5px }
+#pe .equip {
+  --rack:100cqh;
+  justify-content:center;
+  gap:5px;
+  padding:4px;
+}
+#pe .equipped-card { height:min(100%, (100cqw - 60px) * 1.4); flex:none }
+#pe .attack { flex:none; width:clamp(44px,42cqw,66px) }
+#pe .attack svg { width:min(100%, 100cqh - 16px) }
+#pe .pile-head { font-size:clamp(12px,6.5cqw,15px) }
+#pe .methods { gap:8px }
+#pe .method {
+  min-height:0;
+  height:100%;
+  gap:clamp(4px,2.5cqw,12px);
+  font-size:clamp(13px,4.4cqw,17px);
+}
+#pe .method > .icon { width:clamp(30px,min(12cqw, 80cqh),48px) }
+#pe .outcome {
+  padding-inline:2px;
+  min-height:0;
+  font-size:clamp(12px,4cqw,16px);
+  line-height:1.25;
+}
+#pe .outcome .suit-tip { gap:4px }
+#pe .outcome b { font-size:1.1em }
+#pe .buttons { grid-template-columns:1fr; gap:0 }
+#pe .buttons button { height:100%; min-height:0; font-size:clamp(13px,14cqw,16px) }
+#pe .buttons .go { font-size:clamp(16px,5.4cqw,21px) }
+#pe .buttons .escape { gap:4px }
+@container (width < 75px) {
+  #pe .buttons .escape svg { display:none }
+}
+#pe .info { align-items:safe start; padding-top:clamp(14px,10cqw,42px) }
+#pe .rules .paper { max-height:660px }
+#pe .reinicio .voltar { color:var(--ink); background:var(--wash) }
+#pe .reinicio .primary { margin-top:8px }
+#pe .info .paper { min-width:0 }
+#pe .info button { cursor:pointer }
+
+/* Deixe as alças só no bloco em foco para não cobrir os demais controles. */
+#pe.editing .board {
+  background-image:radial-gradient(#fff3d734 1px, transparent 1.25px);
+  background-size:12px 12px;
+}
+#pe.editing .pe-content { animation:none }
+#pe.editing .pe-move {
+  border:1px dashed #fae5b284;
+  background:#fae5b208;
+  border-radius:9px;
+}
+#pe.editing :is(.pe-held, .ativo) .pe-move { border:2px solid var(--gold); background:#ffd38920 }
+#pe .pe-target { border-color:var(--gold); background:#ffd38922 }
+#pe .pe-frame:not(.ativo,.pe-held) .pe-corner { opacity:0; pointer-events:none }
+#pe .pe-corner { width:44px; height:44px }
+#pe .pe-corner::after {
+  width:24px;
+  height:24px;
+  background:#ffdfa0;
+  color:#172b2c;
+  font-size:18px;
+  box-shadow:0 0 0 1.5px #173335,0 2px 5px #0007;
+}
+#pe .pe-remove { top:-14px; left:-14px }
+#pe .pe-resize { bottom:-14px; right:-14px }
+#pe .pe-resize::after { background:#e2f8f2; border-radius:6px; font-size:16px }
+#pe.editing .ativo { z-index:2 }
+#pe.editing .pe-held { z-index:3 }
+#pe.editing .card[aria-pressed=true]::after { display:none }
+@media (max-width:359px) {
+  #pe .pe-bar > button { padding-inline:9px; font-size:13px }
+  #pe-title::before { display:none }
+}
+</style>
+
+<svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<defs>
+  <symbol id="fist" viewBox="0 0 32 32" fill="currentColor">
+    <rect x="3" y="5" width="5" height="9" rx="2"/>
+    <rect x="9.5" y="2" width="5" height="12" rx="2"/>
+    <rect x="16" y="3" width="5" height="11" rx="2"/>
+    <rect x="22.5" y="6" width="5" height="9" rx="2"/>
+    <path d="M3 15.5h8c0 3 1.6 5 5.5 5H18q-3 2-3 5h2c0-3 2-5 6-6v-1h-6q-4 0-4-3h8q6 0 6 3L23 25v5H9v-5l-5-5z"/>
+  </symbol>
+  <!-- Ouros · aço azulado, bronze e pedras de cor para distinguir as armas. -->
+  <g id="grip">
+    <path fill="#492e36" d="M43 0h14v27H43z"/>
+    <path stroke="#bd6333" stroke-width="4" d="m44 8 12-5m-12 13 12-5m-12 13 12-5"/>
+    <path fill="#f6b039" stroke="#723620" stroke-width="2" d="M42 23h16v6l-8 5-8-5z"/>
+  </g>
+  <g id="shaft">
+    <path fill="#6a3526" d="M44 0h12v65l-6 6-6-6z"/>
+    <path fill="#c47839" d="M46 0h4v65l-4-3z"/>
+    <path stroke="#452f38" stroke-width="5" d="m44 42 12-5m-12 13 12-5m-12 13 12-5"/>
+    <path fill="#ffbd43" stroke="#7b4122" stroke-width="2" d="M43 59h14v6H43zM42 4h16v7H42z"/>
+  </g>
+  <symbol id="weapon-2" viewBox="0 0 100 100">
+    <g transform="rotate(44 50 50)">
+      <path fill="#8f4325" stroke="#512e25" stroke-width="3" d="M32 61h16l-3 19 3 13q-23 6-17-12z"/>
+      <path fill="#b2cedc" stroke="#273952" stroke-width="3" d="M32 60V4q34 24 17 56z"/>
+      <path fill="#fffdf1" d="M36 12q24 26 12 44h-9q11-18-3-44"/>
+      <path fill="#e99832" stroke="#693327" stroke-width="2" d="M27 55h33l-3 9H27z"/>
+      <circle cx="39" cy="72" r="3" fill="#ffce68"/><circle cx="38" cy="85" r="3" fill="#ffce68"/>
+    </g>
+  </symbol>
+  <symbol id="weapon-3" viewBox="0 0 100 100">
+    <g transform="translate(5 5) scale(.9) rotate(34 50 50)">
+      <use href="#grip" y="66"/>
+      <path fill="#526488" stroke="#232c4a" stroke-width="3" d="m50 0 17 39-10 19H43L33 39z"/>
+      <path fill="#d4fbfa" d="M50 6v47L36 39z"/><path fill="#62b8c4" d="m50 24 7 14-7 12-7-12z"/>
+      <path fill="#f9ad33" stroke="#753927" stroke-width="3" d="m17 45 22 10 11-7 11 7 22-10-8 16-25 8-25-8z"/>
+      <path fill="#1ac4b6" stroke="#164459" stroke-width="2.5" d="m50 52 8 8-8 9-8-9z"/>
+      <path fill="#dbfff6" d="m50 54 4 4-7 4-2-3z"/>
+    </g>
+  </symbol>
+  <symbol id="weapon-4" viewBox="0 0 100 100">
+    <g transform="translate(1 5) scale(.94) rotate(31 50 50) translate(-8 0)">
+      <use href="#shaft" y="32"/>
+      <path fill="#455572" stroke="#202e45" stroke-width="3" d="M24 11h31L80 0q23 27 0 60Q69 40 53 33H24z"/>
+      <path fill="#c3e4ee" d="M69 7 79 2q20 24 1 54l-10-13Q83 29 69 7"/>
+      <path fill="#fff8dc" d="M80 5q17 24 0 49l-3-5Q92 29 80 5"/>
+      <path fill="#f2a733" stroke="#723821" stroke-width="2" d="M40 7h18v31H40z"/>
+      <circle cx="49" cy="22" r="5" fill="#772f24"/>
+    </g>
+  </symbol>
+  <symbol id="weapon-5" viewBox="0 0 100 100">
+    <g transform="rotate(39 50 50)">
+      <use href="#grip" y="71"/>
+      <path fill="#6795b5" stroke="#253951" stroke-width="3" d="m50-11 11 21-2 53H41l-2-53z"/>
+      <path fill="#effffb" d="M50-5v65h-7l-2-49z"/><path fill="#335271" d="m50 7 3 14-3 36-3-36z"/>
+      <path fill="#ee9d27" stroke="#783920" stroke-width="3" d="M20 54 42 60l8-5 8 5 22-6-3 13-27 8-27-8z"/>
+      <path fill="#ffe689" d="m23 57 26 6 28-6-3 5-24 5-24-5z"/>
+      <path fill="#cc3235" stroke="#7a1b29" stroke-width="2" d="m50 57 8 9-8 9-8-9z"/>
+      <path fill="#ffaf74" d="m50 59 4 5-9 3z"/>
+    </g>
+  </symbol>
+  <symbol id="weapon-6" viewBox="0 0 100 100">
+    <g transform="translate(2 6) scale(.92) rotate(32 50 50)">
+      <use href="#shaft" y="36"/>
+      <path fill="#5a577a" stroke="#252d47" stroke-width="3" d="m50-3 9 11 17-3-3 15 11 9-13 7 2 15-17-5H43l-17 5 3-15-13-7 11-9-3-15 17 3z"/>
+      <path fill="#c9def2" d="m50 1 5 9H45zM27 8l12 4-8 7zm-6 20 9-4v8zm43-13 9-7-3 12z"/>
+      <path fill="#eda635" stroke="#763729" stroke-width="2" d="m50 8 18 19-18 21-18-21zM39 46h22v7H39z"/>
+      <path fill="#50345f" d="m50 15 10 12-10 12-10-12z"/><path fill="#d799ff" d="m50 17 6 7-13 4z"/>
+    </g>
+  </symbol>
+  <symbol id="weapon-7" viewBox="0 0 100 100">
+    <g transform="rotate(43 50 50)">
+      <path fill="#8b442a" stroke="#502733" stroke-width="2" d="M45 30h10v72l-5 9-5-9z"/>
+      <path stroke="#ed9f42" stroke-width="3" d="M48 38v56"/>
+      <path fill="#57879d" stroke="#1b384d" stroke-width="3" d="m50-12 14 33-14 15-14-15z"/>
+      <path fill="#eaffff" d="m50-6-11 27 11 11z"/>
+      <path fill="#b22132" d="M47 32Q23 28 15 58l14-9-2 11q9-3 20-28"/>
+      <path fill="#f35133" d="M47 32Q25 28 15 58q14-21 32-26"/>
+      <path fill="#febb3b" stroke="#793824" stroke-width="2" d="M41 31h18v9H41zM43 92h14v8H43z"/>
+    </g>
+  </symbol>
+  <symbol id="weapon-8" viewBox="0 0 100 100">
+    <g transform="rotate(43 50 50)">
+      <use href="#grip" y="78"/>
+      <path fill="#3774a0" stroke="#1b3457" stroke-width="3" d="M50-13 62 6l-3 44 5 7-14 15-14-15 5-7-3-44z"/>
+      <path fill="#e5ffff" d="M50-8V64L39 57l5-6-4-44z"/>
+      <path fill="#2cbbd4" d="m50 4 4 13-4 33-4-33z"/>
+      <path fill="#f4a022" stroke="#853b24" stroke-width="3" d="m15 47 17 13 10 2 8-7 8 7 10-2 17-13-5 19-20 8-10 9-10-9-20-8z"/>
+      <path fill="#ffe47c" d="m19 53 14 10h34l14-10-5 10-26 9-26-9z"/>
+      <path fill="#0584ba" stroke="#213861" stroke-width="2.5" d="m50 57 10 11-10 11-10-11z"/>
+      <path fill="#bbfffb" d="m50 60 6 6-13 3z"/>
+    </g>
+  </symbol>
+  <symbol id="weapon-9" viewBox="0 0 100 100">
+    <g transform="rotate(39 50 50) translate(-5 0)">
+      <use href="#shaft" y="39"/>
+      <path fill="#47516b" stroke="#212c46" stroke-width="3" d="M50-10 60 15l-4 6 16-4 6-11q20 30 1 56L69 42 55 36H39L16 48l10-15-8-12 25 2-3-8z"/>
+      <path fill="#c6f1ff" d="M50-5v27l-7-7zM70 22l8-12q16 24 1 48l-6-14q7-11-3-22M22 24l20 2-7 4z"/>
+      <path fill="#f4aa38" stroke="#783726" stroke-width="2" d="M41 20h18v22H41z"/>
+      <path fill="#ac2832" d="m50 23 6 8-6 8-6-8z"/>
+    </g>
+  </symbol>
+  <symbol id="weapon-10" viewBox="0 0 100 100">
+    <g transform="translate(-1 7) scale(.93) rotate(32 50 50)">
+      <use href="#shaft" y="34"/>
+      <path fill="#344060" stroke="#1e243d" stroke-width="3" d="M12 12 23 4h54l11 8v25l-11 8H23l-11-8z"/>
+      <path fill="#89a1be" d="M16 14 25 7h50l10 7-24 4H39z"/>
+      <path fill="#f5ad39" stroke="#804321" stroke-width="2" d="M19 7 29 3v43l-10-4zM81 7 71 3v43l10-4zM50 2l19 22-19 23-19-23z"/>
+      <path fill="#ffe885" d="m50 6 14 17H36zM21 9l5-2v17h-5zM73 7l5 2v15h-5z"/>
+      <path fill="#682859" stroke="#42233f" stroke-width="2" d="m50 12 11 12-11 13-11-13z"/>
+      <path fill="#ff81ac" d="m50 15 7 8-15 3z"/>
+    </g>
+  </symbol>
+  <symbol id="recover" viewBox="0 0 24 24">
+    <path fill="currentColor" fill-rule="evenodd" d="M12 22 2 12C-5 3 6-2 12 5c6-7 17-2 10 7zM10.5 7h3v3h3v3h-3v3h-3v-3h-3v-3h3z"/>
+  </symbol>
+  <!-- Copas · das provisões às poções -->
+  <symbol id="heal-2" viewBox="0 0 100 100">
+    <path fill="none" stroke="#794824" stroke-width="5" stroke-linecap="round" d="M28 60Q60 39 58 11q17 21 13 42"/>
+    <path fill="#235739" d="M57 17Q39 4 15 26q28 13 42-9"/>
+    <path fill="#6c983f" d="M56 17Q36 4 15 26z"/>
+    <circle cx="69" cy="60" r="21" fill="#951d26"/>
+    <path fill="#db3d30" d="M50 55q5-15 20-11l7-1q12 5 9 20-19 13-36-8"/>
+    <circle cx="31" cy="70" r="22" fill="#971f29"/>
+    <path fill="#dd392b" d="M12 67q4-18 18-15l8-1q12 5 11 17-13 18-37-1"/>
+    <path stroke="#ffdf9c" stroke-width="5" stroke-linecap="round" fill="none" d="M19 66q1-5 6-7m33-4 5-5"/>
+  </symbol>
+  <symbol id="heal-3" viewBox="0 0 100 100">
+    <path fill="none" stroke="#6b3921" stroke-width="6" stroke-linecap="round" d="M49 37Q52 19 39 10"/>
+    <path fill="#265d39" d="M51 25Q55 4 81 6 74 28 51 25"/>
+    <path fill="#659442" d="M51 25Q55 4 81 6z"/>
+    <path fill="#981e28" d="M50 30C19 14 1 39 16 73q10 28 34 18 24 10 34-18C99 39 81 14 50 30"/>
+    <path fill="#d94229" d="M50 35Q20 18 16 49q4 35 31 37 21-3 26-35 1-17-10-21z"/>
+    <path fill="#ff7040" d="M21 47q7-19 26-10L24 65z"/>
+    <path stroke="#ffe3a4" stroke-linecap="round" stroke-width="6" fill="none" d="M26 50q1-8 8-11"/>
+  </symbol>
+  <symbol id="heal-4" viewBox="0 0 100 100">
+    <g transform="rotate(-33 50 50)">
+      <rect x="4" y="24" width="92" height="55" rx="26" fill="#7e321a"/>
+      <rect x="6" y="22" width="88" height="49" rx="24" fill="#c45b1a"/>
+      <path fill="#f1a239" d="M9 47q4-24 29-25h27q19 0 24 18c-2 29-77 31-80 7"/>
+      <path fill="#ffe5a0" d="M21 27q16-12 18 20zm21-5q15-7 17 25zm21 0q15-4 16 22z"/>
+      <path fill="#a74d19" d="m22 27 17 20q-11-1-17-20m20-5 17 25Q46 43 42 22m21 0 16 22Q67 42 63 22"/>
+      <g fill="#fee092"><circle cx="30" cy="57" r="2"/><circle cx="53" cy="53" r="2"/><circle cx="72" cy="55" r="2"/></g>
+    </g>
+  </symbol>
+  <symbol id="heal-5" viewBox="0 0 100 100">
+    <path fill="#a74718" d="m8 49 53-32q23 6 32 23v36L28 90 8 74z"/>
+    <path fill="#ffdf7a" d="m8 47 53-33q24 6 32 24L28 59z"/>
+    <path fill="#ef9f22" d="m28 59 65-21v33L28 85z"/>
+    <path fill="#d87319" d="M8 47l20 12v26L8 70z"/>
+    <g fill="#bf6317">
+      <ellipse cx="43" cy="39" rx="9" ry="5"/><ellipse cx="66" cy="29" rx="6" ry="4"/>
+      <ellipse cx="47" cy="67" rx="6" ry="7"/><circle cx="61" cy="56" r="3"/><circle cx="78" cy="60" r="8"/>
+    </g>
+    <path stroke="#ffcf52" stroke-width="3" fill="none" d="M41 69q7 10 12-1m17-6q6 11 15 0"/>
+  </symbol>
+  <symbol id="heal-6" viewBox="0 0 100 100">
+    <path fill="#fff3d4" stroke="#833a20" stroke-width="4" d="M46 68 28 85c1 13-17 13-16 1-12 0-11-18 2-16l19-18z"/>
+    <path fill="#83331c" d="M29 53c9-14 4-29 25-40 25-14 53 15 36 41-11 18-28 13-43 25-12 5-27-17-18-26"/>
+    <path fill="#cc501c" d="M33 52c9-16 5-29 24-37q27-10 32 16-4 28-46 37-15-4-10-16"/>
+    <path fill="#f4902c" d="M41 46q6-34 32-29l11 8-17 20-26 10z"/>
+    <path fill="#9d3417" d="m51 19 19 21-7-16zm-8 15 14 16-5-17z"/>
+    <path stroke="#ffdc87" stroke-linecap="round" stroke-width="5" d="m65 21 9 1"/>
+    <path fill="#347047" d="M53 88q7-14 21-13l-10 9 25-8q-8 16-36 12"/>
+  </symbol>
+  <symbol id="heal-7" viewBox="0 0 100 100">
+    <path fill="#ae5a27" d="M29 34C14 23 35 19 26 7c20 11-1 16 3 27m18-5C32 18 53 13 43 1c21 10 1 18 4 28m16 2C49 23 68 16 60 7c18 9 0 15 3 24"/>
+    <path fill="#72311e" d="M5 50h90Q88 81 72 85v6H28v-6Q12 80 5 50"/>
+    <path fill="#b14a24" d="m12 58 65 4Q57 94 21 74z"/>
+    <ellipse cx="50" cy="49" rx="46" ry="18" fill="#f4bc5a"/>
+    <ellipse cx="50" cy="49" rx="41" ry="13" fill="#b8441d"/>
+    <path fill="#ffb433" d="M12 51q26-15 76-4-8 14-38 14-29 0-38-10"/>
+    <path fill="#75422c" d="m65 51 20-34q6-3 8 4L70 52z"/>
+    <path fill="#ffe4a0" d="m22 44 11-4 5 7-12 4zm23 5 11-4 4 8-12 4z"/>
+    <path fill="#286145" d="M42 43q-7-7-2-15l7 8q7-10 18-7l-9 11zm22 11 10-7 6 6z"/>
+    <path fill="#ffcb76" d="m19 67 16 4-5 5zm22 6h18l-9 7zm24-2 16-4-11 9z"/>
+  </symbol>
+  <symbol id="heal-8" viewBox="0 0 100 100">
+    <path fill="#743d26" d="M37 5h26l-3 17H40z"/>
+    <path fill="#d59442" d="M40 8h15v9H42z"/>
+    <path fill="#daeed7" stroke="#164d41" stroke-width="4" stroke-linejoin="round" d="M39 23h22v13l16 11v38l-7 7H30l-7-7V47l16-11z"/>
+    <path fill="#187358" d="M28 55q13-8 23-2t21-3v32l-5 5H33l-5-5z"/>
+    <path fill="#4daf68" d="M28 55q13-8 23-2t21-3v11L28 77z"/>
+    <path fill="#ffe895" d="M38 79q-6-21 25-20 0 18-18 19l11-13z"/>
+    <path fill="#c48a30" stroke="#7e4621" stroke-width="2" d="M33 17h34v9H33z"/>
+    <path fill="#fffbee" d="M44 29h4v10l-8 5 4-7zM31 57h4v12h-4z"/>
+    <path fill="#358051" d="m16 15 3 8 6 3-6 2-3 8-3-8-7-2 7-3zm65 8 2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>
+  </symbol>
+  <symbol id="heal-9" viewBox="0 0 100 100">
+    <path fill="#783819" d="M36 4h28l-4 17H40z"/>
+    <path fill="#db8934" d="M40 7h13v10H42z"/>
+    <path fill="#ffeed8" stroke="#942039" stroke-width="4" d="M39 23h22v10a31 31 0 1 1-22 0z"/>
+    <path fill="#ad1936" d="M24 57q10-9 26-3t26-2a27 27 0 1 1-52 5"/>
+    <path fill="#eb4351" d="M24 57q10-9 26-3t26-2q6 23-45 27-10-10-7-22"/>
+    <path fill="#ffe5af" d="M50 81 38 69c-6-9 4-15 12-7 8-8 18-2 12 7z"/>
+    <path fill="#df9d36" stroke="#8c341e" stroke-width="2" d="M32 15h36v9H32z"/>
+    <g fill="#e53e42"><circle cx="45" cy="45" r="4"/><circle cx="56" cy="36" r="3"/><circle cx="62" cy="47" r="2"/></g>
+    <path fill="#ed9a23" d="m17 10 3 9 8 3-8 3-3 9-3-9-9-3 9-3zm64 5 3 8 8 3-8 2-3 9-3-9-8-2 8-3z"/>
+  </symbol>
+  <symbol id="heal-10" viewBox="0 0 100 100">
+    <path fill="#67304a" d="M50 0 65 10l-7 13H42l-7-13z"/>
+    <path fill="#efb441" d="M50 4l9 6-9 9-9-9z"/>
+    <path fill="#ffedb5" stroke="#743254" stroke-width="4" stroke-linejoin="round" d="M39 23h22v12l23 19-8 26-26 16-26-16-8-26 23-19z"/>
+    <path fill="#852060" d="M22 54q11 3 28-5t28 5l-7 23-21 13-21-13z"/>
+    <path fill="#d83258" d="M22 54q11 3 28-5t28 5L50 88z"/>
+    <path fill="#b57625" d="m17 50 17 2 16 20 16-20 17-2-15 25-18 19-18-19z"/>
+    <path fill="#fac64a" d="M32 18h36v9H32zm4 12h28l-14 9zm-19 20 19 17 14 1 14-1 19-17-15 25-18 12-18-12z"/>
+    <path fill="#fff8cf" stroke="#93204a" stroke-width="4" paint-order="stroke" d="M50 73 37 60c-7-9 6-18 13-7 7-11 20-2 13 7z"/>
+    <path fill="#bd7724" d="m17 9 3 12 10 3-10 3-3 12-3-12-10-3 10-3zm66 0 3 12 10 3-10 3-3 12-3-12-10-3 10-3z"/>
+  </symbol>
+  <!-- Paus · feras -->
+  <symbol id="clubs-2" viewBox="0 0 100 100">
+    <path d="M35 66C-8 67 4 23 16 22S30 41 15 38" stroke="currentColor" fill="none" stroke-width="5" stroke-linecap="round"/>
+    <path d="M18 69q4-37 40-29 5-23 23-12 10 8-2 22l15 18-21 7-8-2 1 7H50l-4-5H29l9 5H18l5-7z"/>
+    <circle cx="56" cy="44" r="14"/><circle fill="#d88757" cx="56" cy="44" r="8"/>
+    <path class="facet" d="M22 65q5-22 23-19l6 12-14-3 8 6-13 1-7 8z"/>
+    <circle class="glint" cx="74" cy="58" r="4"/><path stroke="#f9efd7" stroke-width="2" d="m79 66-15-3m15 6-15 2"/>
+  </symbol>
+  <symbol id="clubs-3" viewBox="0 0 100 100">
+    <path fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="bevel" d="M40 41 21 21l6-14m12 43L8 37l3-14m26 33L9 65l3 19m28-22L23 78l7 15m30-52 19-20-6-14M61 50l31-13-3-14M63 56l28 9-3 19M60 62l17 16-7 15"/>
+    <ellipse cx="50" cy="35" rx="20" ry="24"/><circle cx="50" cy="60" r="17"/>
+    <path d="M39 68h22l-6 18-5-12-5 12z"/>
+    <path class="facet" d="M50 15 36 33l14 10 14-10z"/><path class="glint" d="m50 22-5 10 5 5 5-5z"/>
+    <g class="light"><circle cx="43" cy="60" r="4"/><circle cx="57" cy="60" r="4"/><circle cx="50" cy="52" r="2"/></g>
+  </symbol>
+  <symbol id="clubs-4" viewBox="0 0 100 100">
+    <path d="M2 16q13 14 31 13l-9 9 14 9-3-25 12 12h6l12-12-3 25 14-9-9-9q18 1 31-13l-5 55q-14-13-22 7-14-10-21 12-7-22-21-12-8-20-22-7z"/>
+    <path class="facet" d="m9 31 23 18-13-5-7 16 2-20zm82 0L68 49l13-5 7 16-2-20zM30 51l10 11-8-3-3 9zm40 0L60 62l8-3 3 9z"/>
+    <path class="glint" d="m39 43 9 4v5q-8 1-9-9m22 0-9 4v5q8 1 9-9"/>
+    <path class="light" d="M43 57h14l-3 9-2-6h-4l-2 6z"/>
+  </symbol>
+  <symbol id="clubs-5" viewBox="0 0 100 100">
+    <path d="M32 70C33 52-6 21 34 11q16-7 32 0 37 9 6 45-7 9-6 17l-17 5q-3-17 13-37H36q15 21 11 34z"/>
+    <path class="facet" d="M33 17 17 31l18 24-5-14-5-8 11 3zm34 0 16 14-18 24 5-14 5-8-11 3zM50 10l-8 8 8 6 8-6z"/>
+    <path class="glint" d="m33 24 15 6q-10 8-15-6m34 0-15 6q10 8 15-6"/>
+    <path class="light" d="M36 37h28l-5 13-3-10H44l-3 10z"/>
+    <path fill="#bb4124" d="M48 41h4v13l6 10-8-6-8 6 6-10z"/>
+    <path d="M12 85q1-17 33-16 36 4 41-15 9 19-13 23 20 16-22 17-43 0-39-9"/>
+    <path class="facet" d="M22 83q11-9 48-4-31 0-48 7z"/>
+  </symbol>
+  <symbol id="clubs-6" viewBox="0 0 100 100">
+    <path d="M11 46 4 18l24 9 4-10 5 4L51 6l2 8 17-6-4 14 8 5 22-9-7 28-9 8 5 15-11 5-7 12-17 8-17-8-7-12-11-5 5-15z"/>
+    <path class="facet" d="m11 27 17 8-7 9zm78 0-17 8 7 9zM50 21l-9 19 4 19h10l4-19z"/>
+    <path class="glint" d="m23 42 17 6q-10 10-17-6m54 0-17 6q10 10 17-6"/>
+    <path class="light" stroke="currentColor" stroke-width="2" d="M36 71Q16 68 8 49q0 32 32 32zm28 0q20-3 28-22 0 32-32 32z"/>
+    <rect x="31" y="59" width="38" height="23" rx="10" fill="#b98050"/><path d="M39 65h6v11h-6zm16 0h6v11h-6z"/>
+  </symbol>
+  <symbol id="clubs-7" viewBox="0 0 100 100">
+    <path d="m8 5 28 19 14-5 14 5L92 5l-5 31 9 19-11-2 6 17-14-4-3 14-24 16-24-16-3-14-14 4 6-17-11 2 9-19z"/>
+    <path class="facet" d="m16 17 15 13-10 10zm68 0L69 30l10 10zM50 26l-9 11 9 18 9-18zM11 55l16-8 9 14-11-6-8 6zm78 0-16-8-9 14 11-6 8 6z"/>
+    <path class="light" d="M26 56 41 61l9-9 9 9 15-5-10 20-14 13-14-13z"/>
+    <path d="M39 66h22l-11 11zm2 13 9-5 9 5-9-2z"/>
+    <path class="glint" d="m26 40 17 7q-11 10-17-7m48 0-17 7q11 10 17-7"/>
+  </symbol>
+  <symbol id="clubs-8" viewBox="0 0 100 100">
+    <circle cx="21" cy="23" r="16"/><circle cx="79" cy="23" r="16"/>
+    <g class="facet"><circle cx="21" cy="23" r="9"/><circle cx="79" cy="23" r="9"/></g>
+    <path d="M50 13Q9 13 7 62l9-1 2 16 14 6 7 10h22l7-10 14-6 2-16 9 1Q91 13 50 13"/>
+    <path class="facet" d="M17 42q6-20 29-22l-6 15-10-6 2 10zm66 0q-6-20-29-22l6 15 10-6-2 10zM27 68l14-19h18l14 19-6 14-17 6-17-6z"/>
+    <path d="M34 68h32l-7 17H41zM38 57q12-4 24 0l-12 9z"/>
+    <path class="light" d="M34 68h32l-6 11-4-8H44l-4 8z"/>
+    <path class="glint" d="m23 43 16 3q-8 11-16-3m54 0-16 3q8 11 16-3"/>
+  </symbol>
+  <symbol id="clubs-9" viewBox="0 0 100 100">
+    <path d="M20 35Q19 5 50 7q31-2 30 28l19-6-9 22-12 6 4 24-19 13H37L18 81l4-24-12-6-9-22z"/>
+    <path class="facet" d="M25 28Q41 6 69 18L50 25l-8-4zM12 38l10 5-2 6zm76 0-10 5 2 6zM49 33l-9 19 10 5 10-5-5-13zM23 72l11 12 16-4 16 4 11-12-5 13-22 6-22-6z"/>
+    <path class="glint" d="m26 37 16 4q-9 11-16-4m48 0-16 4q9 11 16-4"/>
+    <path class="light" d="m23 51 15 16h24l15-16-8 24-10-5H41l-10 5z"/>
+    <circle fill="none" stroke="#dfa23c" stroke-width="4" cx="50" cy="56" r="6"/>
+  </symbol>
+  <symbol id="clubs-10" viewBox="0 0 100 100">
+    <path d="m15 57-9-20 12 2q1-26 32-26t32 26l12-2-9 20-6 1-1 22-17 14H39L22 80l-1-22z"/>
+    <path class="facet" d="M38 19 55 1l6 21-10-4zM21 58l23-3-10 8zm58 0-23-3 10 8zM33 81l17 5 17-5-9 10H42z"/>
+    <path class="light" d="M23 40q27-29 54 0-27 29-54 0"/>
+    <circle class="glint" cx="50" cy="40" r="14"/><circle cx="50" cy="40" r="8"/><circle class="light" cx="54" cy="36" r="3"/>
+    <path class="light" d="m30 66 40-4-6 15-5-9-5 7-5-6-6 6-4-5-5 8z"/>
+  </symbol>
+  <symbol id="clubs-11" viewBox="0 0 100 100">
+    <path d="M29 42Q-4 42 9 5q0 23 28 12l13 7 13-7Q91 28 91 5q13 37-20 37l20 5-17 14-5 23-19 14-19-14-5-23L9 47z"/>
+    <path class="facet" d="M50 16 38 29l12 28 12-28zM12 23q6 7 18 5l-4 8zm76 0q-6 7-18 5l4 8zM30 72l8-14h24l8 14-10 10H40z"/>
+    <path class="glint" d="m26 42 17 6q-11 10-17-6m48 0-17 6q11 10 17-6M50 23l-5 7 5 9 5-9z"/>
+    <path d="m37 66 9 2-3 5zm26 0-9 2 3 5z"/>
+    <path fill="none" stroke="#efaf43" stroke-width="5" d="M43 72a10 10 0 1 0 14 0"/>
+  </symbol>
+  <symbol id="clubs-12" viewBox="0 0 100 100">
+    <path fill="none" stroke="currentColor" stroke-width="11" d="M41 57Q9 4 36 12T62 28Q80-3 84 24T61 53M41 53Q8 45 13 25M30 51Q-4 50 15 68T18 84M63 51q33-19 28 9T78 86M54 47Q71 5 51 4"/>
+    <path d="m5 22 9-8 12 4-6 11H6zm32-9L39 1l16 1 4 8-13 6zm41 19 9-13 12 6-3 10-12 4zM21 46Q17 19 50 18q33 1 29 28L67 84 50 97 33 84z"/>
+    <path class="facet" d="M28 49 50 28l22 21-7 25-15 15-15-15zM10 61l11 1-2 9zm70 2 8-9 1 12z"/>
+    <path class="glint" d="M34 50l13 4q-7 10-13-4m32 0-13 4q7 10 13-4M50 30l-6 8 6 8 6-8zM10 20h5v4h-5zm33-14h5v4h-5zm46 20h5v4h-5z"/>
+    <path d="m40 69 10 2 10-2-10 9z"/><path class="light" d="m42 70 4 1-2 5zm16 0-4 1 2 5z"/>
+  </symbol>
+  <symbol id="clubs-13" viewBox="0 0 100 100">
+    <path d="M41 97Q7 86 18 47L0 42l7-14 10-1-3-13 20 14-2 19q-7 13 6 24l4-32-12-15 7-23 13 9 13-9 7 23-12 15 4 32q13-11 6-24l-2-19 20-14-3 13 10 1 7 14-18 5q11 39-23 50z"/>
+    <path class="facet" d="m25 25 2 14-5 13 2-17zm50 0-2 14 5 13-2-17zM50 38l-5 11 5 8 5-8zm-8 18 8 7 8-7-8 15zm-4 15 12 7 12-7-12 19z"/>
+    <path class="glint" d="m10 33 11 1-3 6zm80 0-11 1 3 6zM37 17l11 6-5 4zm26 0-11 6 5 4z"/>
+    <path class="light" d="m4 43 11 3-4 6zm92 0-11 3 4 6zM43 32h14l-4 8-3-6-3 6z"/>
+  </symbol>
+  <symbol id="clubs-14" viewBox="0 0 100 100">
+    <path d="m1 36 23-5L10 3l35 17 5-15 7 14L91 2 76 33l23-8-14 24 10 3-17 13-3 17-25 16-25-16-3-17L5 52l10-3z"/>
+    <path class="facet" d="m19 13 24 14 7 23-15-16zM81 13 57 27l-7 23 15-16zM10 40l20 3 7 13-14-8 5 10zm80 0-20 3-7 13 14-8-5 10zM30 68l12-13 8 4 8-4 12 13-20 6z"/>
+    <path class="glint" d="M22 39l21 7q-14 13-21-7m56 0-21 7q14 13 21-7M50 12l-5 13 5 10 5-10z"/>
+    <path d="m37 64 8 1-2 4zm26 0-8 1 2 4z"/>
+    <path class="light" d="m28 70 14 4h16l14-4-8 17-3-10-6 7-5-6-5 6-6-7-3 10z"/>
+    <path fill="#db6524" d="M50 78q14 15 3 22l-3-7-4 7q-8-8 4-22"/>
+  </symbol>
+  <!-- Espadas · assombrações -->
+  <symbol id="spades-2" viewBox="0 0 100 100">
+    <path d="M55 5Q32 27 32 48L19 36Q7 87 50 88q42-2 32-57L66 48Q71 27 55 5"/>
+    <path class="facet" d="M53 21Q35 43 47 51L28 59q3 19 21 22 20-2 24-26l-10 5z"/>
+    <path class="light" d="M33 57l14 5q-10 10-14-5m34 0-14 5q10 10 14-5"/>
+    <path class="glint" d="m22 8-6 18 7 5 3-10zm57 2-6 11 5 5 6-5z"/>
+  </symbol>
+  <symbol id="spades-3" viewBox="0 0 100 100">
+    <path d="M20 51Q2 10 50 8q48 2 30 43l3 15-15 4-3 19H35l-3-19-15-4z"/>
+    <path class="facet" d="M21 37q3-24 34-24L42 26l8 8-12-4 5-10zM62 18q14 4 16 19L65 27z"/>
+    <path class="light" d="M25 42q0-11 20-1 0 20-15 16zm50 0q0-11-20-1 0 20 15 16zM50 53l-7 13h14zM38 72h5v14h-5zm10 0h4v14h-4zm9 0h5v14h-5z"/>
+    <circle class="glint" cx="35" cy="47" r="4"/>
+  </symbol>
+  <symbol id="spades-4" viewBox="0 0 100 100">
+    <path d="M22 39C22 1 78 0 78 39l12 14 7-11q4 25-18 24l-3 18-11-7-6 9-10-7Q28 98 6 85q24-6 18-27Q2 68 2 41l10 10z"/>
+    <path class="facet" d="M28 34Q33 9 57 16 39 16 28 34M71 49l-6 19-12-3q-10 18-29 19 20-10 20-27l10 4z"/>
+    <g class="light"><ellipse cx="39" cy="37" rx="6" ry="9"/><ellipse cx="61" cy="37" rx="6" ry="9"/><ellipse cx="50" cy="53" rx="5" ry="6"/></g>
+  </symbol>
+  <symbol id="spades-5" viewBox="0 0 100 100">
+    <path d="M15 39Q8 2 48 8l-2 13 14-7 6 13 12-9 6 24 9 2-4 17-12 3-5 23-33 7-17-15-2-17-10-3-5-19z"/>
+    <path class="facet" d="M20 29 42 12l-6 17 20 2-15 5zm46 5 10-4 1 12zM31 68l33-9 6 6-34 13z"/>
+    <circle class="light" cx="34" cy="46" r="11"/><circle cx="36" cy="49" r="5"/>
+    <path class="glint" d="m56 43 20-4q-1 11-15 12z"/>
+    <path class="light" d="m32 70 38-9-5 10-6-4-1 10-7-7-3 5-6-2 1 8zM49 51l-4 10 10-1z"/>
+  </symbol>
+  <symbol id="spades-6" viewBox="0 0 100 100">
+    <path d="m23 43 17-32L76 3l14 17-22-4-6 12 14 15L99 53l-22 5q-2 19 13 24L65 91l3-10-18 14-19-14 4 11-26-9q14-13 13-26L1 52z"/>
+    <path class="facet" d="M48 15 32 38h27l-4-16 8-11zM32 56l12 6-9 13 11-4 9 8-14 2-13-12zm35 1-14 9 8 8-6 9 17-13z"/>
+    <path class="glint" d="M27 37h43l4 8H23zm4 19 13 3q-9 7-13-3m38 0-13 3q9 7 13-3"/>
+    <path d="M44 36h12v10H44z"/><path class="light" d="M48 39h5v4h-5zM48 61l-6 9h10z"/>
+  </symbol>
+  <symbol id="spades-7" viewBox="0 0 100 100">
+    <path d="M50 3Q24 15 24 48L8 39l4 22-10 5 24 18-2-16 26 30 25-30-2 16 24-18-10-5 5-22-16 9Q76 15 50 3"/>
+    <path class="facet" d="M49 11 32 48l-3-15zm2 0 17 37 3-15zM20 50l21 24-12-7zm60 0L59 74l12-7zM50 64l-9-7 9 27 9-27z"/>
+    <path class="glint" d="m33 42 15 5q-9 13-15-5m34 0-15 5q9 13 15-5M50 22l-4 9 4 9 4-9z"/>
+    <path class="light" d="M8 11l5 11 8 4-9 2-4 8-2-10-6-4 6-2zm79 2 4 8 7 3-7 3-4 8-3-8-7-3 7-3z"/>
+  </symbol>
+  <symbol id="spades-8" viewBox="0 0 100 100">
+    <path d="M26 42 14 16 5 9 4 67l11-7 6 20 14-12 6 13 9 14 9-14 6-13 14 12 6-20 11 7-1-58-9 7-12 26-6-12 2-23-20 19L30 7l2 23z"/>
+    <path class="facet" d="m8 20 16 32-7-5-6 5zm84 0L76 52l7-5 6 5zM36 26l14 5 14-5-14 26zm-6 23 11 11-6 6zm40 0L59 60l6 6zM40 72h20L50 84z"/>
+    <path class="glint" d="m32 40 14 7q-11 8-14-7m36 0-14 7q11 8 14-7"/>
+    <path class="light" d="m37 58 13 4 13-4-4 12-4-6-5 5-5-5-4 6z"/>
+  </symbol>
+  <symbol id="spades-9" viewBox="0 0 100 100">
+    <path d="M25 45Q9 3 50 8q41-5 25 37l24-12-19 33 12 14-42 16L8 80l12-14L1 33z"/>
+    <path class="light" d="m29 30 12 1 9 8 9-8 12-1-3 25-18 21-18-21z"/>
+    <path d="m30 39 16 5-2 5-10-3zm40 0-16 5 2 5 10-3zM39 55h22l-11 9z"/>
+    <path class="light" d="m41 56 5 1-1 7zm18 0-5 1 1 7z"/>
+    <path class="facet" d="m20 49 24 29-17-6 8-1zm60 0L56 78l17-6-8-1zM29 22q21-19 42 0-22-8-21 4z"/>
+    <path fill="#d45050" d="m50 76 7 7-7 10-7-10zM54 62l-3 8a3 3 0 0 0 6 0z"/>
+  </symbol>
+  <symbol id="spades-10" viewBox="0 0 100 100">
+    <path d="M29 5h42l12 14-4 21-12 18H34L21 40l-4-21zM18 36 3 47 1 74l14 8 16-21zm64 0 15 11 2 27-14 8-16-21zM34 63h32l13 20-29 14-29-14z"/>
+    <path class="facet" d="M29 8h34L49 21l-17 6-10-7zm29 16 14-12 6 10-5 14zM25 34l18 8-5 11zm50 0-18 8 5 11zM6 51l12-8 4 12L5 68zm88 0-12-8-4 12 17 13zM29 81l11-13 10 22zm42 0L60 68 50 90z"/>
+    <path class="glint" d="M28 28h44l-7 8H35zm22 35 8 12-8 12-8-12z"/>
+    <path d="M44 27h12v10H44z"/>
+  </symbol>
+  <symbol id="spades-11" viewBox="0 0 100 100">
+    <path d="M29 44Q-3 31 15 4q0 19 23 19l12-10 12 10q23 0 23-19 18 27-14 40L50 55z"/>
+    <path d="m22 37-18-4 13 23 9 5-6 10 16 6 4 11 10 8 10-8 4-11 16-6-6-10 9-5 13-23-18 4-28-13z"/>
+    <path class="facet" d="M12 15q6 12 22 13l-6 8zm76 0Q82 27 66 28l6 8zM26 59l11 6-4 8zm48 0-11 6 4 8zM42 83h16l-8 8z"/>
+    <path class="glint" d="M25 43l19 9q-14 9-19-9zm50 0-19 9q14 9 19-9zM50 21l-6 12 6 11 6-11z"/>
+    <path class="light" d="M50 55l-6 10 6-2 6 2zM34 66l6 14 3-7h14l3 7 6-14-9 4H43z"/>
+  </symbol>
+  <symbol id="spades-12" viewBox="0 0 100 100">
+    <path d="M49 5Q18 0 15 36L2 16q-2 27 17 44L3 56l21 26-7-2 24 16-3-14 12 12 12-12-3 14 24-16-7 2 21-26-16 4q19-17 17-44L85 36Q82 0 49 5"/>
+    <path class="facet" d="M47 12 29 39l6 19-15-18zm6 0 18 27-6 19 15-18zM15 37l5 14 12 12zm70 0-5 14-12 12zM17 65l19 17-8-14zm66 0L64 82l8-14z"/>
+    <path class="light" d="M49 21q-6 13-19 16l7 26 13 19 13-19 7-26Q57 34 51 21z"/>
+    <path d="m34 40 13 3-5 7-5 8 1-11zm32 0-13 3 5 7 5 8-1-11z"/>
+    <ellipse cx="50" cy="62" rx="6" ry="11"/><path class="glint" d="M50 7l-5 8 5 9 5-9z"/>
+  </symbol>
+  <symbol id="spades-13" viewBox="0 0 100 100">
+    <path d="M17 27 31 37h38l14-10-7 32 20-11-7 23 8 9-47 18L3 80l8-9-7-23 20 11z"/>
+    <path fill="#bd7a2c" d="M22 36 10 7l23 14L50 1l17 20L90 7 78 36 50 29z"/>
+    <path class="light" d="m29 39 21-6 21 6-2 19-9 4v10l-10 7-10-7V62l-9-4z"/>
+    <path d="m31 43 15 4-3 10-9-5zm38 0-15 4 3 10 9-5zM50 52l-5 10h10zm-6 13h3v9h-3zm5 0h3v10h-3zm5 0h3v9h-3zM50 10l-7 10 7 7 7-7z"/>
+    <path class="facet" d="m14 61 29 26-25-10 10-1zm72 0L57 87l25-10-10-1z"/>
+    <path class="glint" d="m50 11-4 8 4 5 4-5zM50 79l-6 8 6 8 6-8z"/>
+  </symbol>
+  <symbol id="spades-14" viewBox="0 0 100 100">
+    <path d="M9 11q48-23 84 16l6 23Q69 10 9 24zM4 11l8-2 11 84-7 3z"/>
+    <path class="facet" d="M17 16q45-16 72 13-37-19-72-9z"/>
+    <path d="M53 18Q30 22 27 60l7 7-14 6-5 18 26-7 13 15 15-14 26 7-9-21-10-5 8-6q-4-37-31-42z"/>
+    <path class="facet" d="M53 22 31 59l6-21zm2 0 23 37-5-21zM30 75l20 13-10-15zm48 0L58 88l11-15z"/>
+    <path class="light" d="M38 51q14-21 32 0l-2 12-7 2-1 10-6 5-6-5-1-10-7-2z"/>
+    <path d="m39 51 12 4-4 7-6-3zm30 0-12 4 4 7 6-3zM54 58l-4 8h8zm-4 11h3v9h-3zm6 0h3v9h-3z"/>
+    <path class="glint" d="M54 24l-5 10 5 7 5-7zM8 6l6 10-4 10-7-9zM54 82l-4 6 4 7 4-7z"/>
+  </symbol>
+  <!-- Brasão, indicadores e ações da mesa -->
+  <linearGradient id="brass" x2="0" y2="1">
+    <stop stop-color="#fff3ad"/><stop offset=".42" stop-color="#ffcb6a"/><stop offset="1" stop-color="#b66a26"/>
+  </linearGradient>
+  <symbol id="logo" viewBox="0 0 48 52">
+    <path d="M2 8 24 1l22 7-3 24Q39 43 24 51 9 43 5 32Z" fill="url(#brass)"/>
+    <path d="M6 11 24 5l18 6-3 20q-4 9-15 16Q13 40 9 31Z" fill="#651d21" stroke="#4c2c1c" stroke-width="2"/>
+    <path d="M7 12 24 6v40Q13 39 10 31Z" fill="#b33728"/>
+    <path fill="#ffe5a2" d="M24 10C19 17 12 19 12 27c0 6 6 8 10 4l-3 7h10l-3-7c4 4 10 2 10-4 0-8-7-10-12-17"/>
+    <path fill="#782419" d="m24 15 2 5-1 7 4-1v2l-4 1v4h-2v-4l-4-1v-2l4 1-1-7z"/>
+  </symbol>
+  <symbol id="ruby" viewBox="0 0 32 32">
+    <path fill="#961e25" stroke="#f6be6c" stroke-width="1.4" d="M16 29 1 14V8l5-5h6l4 4 4-4h6l5 5v6Z"/>
+    <path fill="#ee4141" d="M16 27 3 13V8l4-4h5l4 5 4-5h5l4 4v5Z"/>
+    <path fill="#ff7661" d="M3 13V8l4-4h5l4 5-6 5zm13-4 5-5h4l4 5-7 5z"/>
+    <path fill="#bf2032" d="m3 13 7 1 6 13zm13 14 6-13 7-1z"/><path fill="#ffe2bc" d="m5 10 3-5 5 1-5 2z"/>
+  </symbol>
+  <symbol id="cup" viewBox="0 0 32 32">
+    <path d="M9 6H2q0 12 11 12m10-12h7q0 12-11 12" fill="none" stroke="#eeaf51" stroke-width="2.5"/>
+    <path fill="url(#brass)" d="M6 2h20Q25 18 18 20v4l7 3v3H7v-3l7-3v-4Q7 18 6 2"/>
+    <path fill="#fff0ac" d="m9 4 2 10 3 3-2-13zM8 27h16v1H8z"/><path fill="#a4511e" d="m17 6 3 5-3 4-3-4z"/>
+  </symbol>
+  <symbol id="deck" viewBox="0 0 32 32">
+    <path d="M3 8 20 3l6 22-17 5z" fill="#b3753c" stroke="#ffd47b" stroke-width="2"/>
+    <rect x="10" y="3" width="19" height="25" rx="3" fill="#234949" stroke="#ffe19a" stroke-width="2"/>
+    <path fill="url(#brass)" d="m19.5 7 6 8-6 9-6-9z"/><path fill="#825333" d="m19.5 12 2 3-2 4-2-4z"/>
+  </symbol>
+  <symbol id="potion" viewBox="0 0 32 32">
+    <path fill="#cb8439" stroke="#ffdc93" stroke-width="1.4" d="M11 2h10l-1 7h-8z"/>
+    <path fill="#153e37" stroke="#f4d79b" stroke-width="2" d="M11 8h10v4l6 5v8l-6 5H11l-6-5v-8l6-5z"/>
+    <path fill="#58d999" d="M7 18q4-3 9 0 4 2 9-1v7l-5 4h-8l-5-4z"/>
+    <path fill="#ffffdb" d="M15 16h2v4h4v2h-4v4h-2v-4h-4v-2h4zM9 7h14v2H9z"/>
+  </symbol>
+  <symbol id="book" viewBox="0 0 24 24">
+    <path fill="currentColor" d="M2 4q5-2 9 1v14q-4-3-9-1zm20 0q-5-2-9 1v14q4-3 9-1z"/>
+    <path fill="none" stroke="currentColor" stroke-width="1.4" d="M1 20q6-1 11 2 5-3 11-2"/>
+    <path fill="#57442b" d="m6 6 3 4-3 4-2-4zM15 7h5v1h-5zm0 3h5v1h-5zm0 3h4v1h-4z"/>
+  </symbol>
+  <symbol id="strike" viewBox="0 0 24 24" fill="currentColor">
+    <path d="m8 12 10-10 5-1-1 5-10 10zm-4 0 2-2 8 8-2 2-3-3-4 5-3-3 5-4z"/>
+  </symbol>
+  <symbol id="leave" viewBox="0 0 24 24" fill="currentColor">
+    <path d="M2 2h13v5h-2V4H8v18l-6-2zm8 9h9l-3-3 1.5-1.5L23 12l-5.5 5.5L16 16l3-3h-9zm0 7h5v2h-5z"/>
+  </symbol>
+  <symbol id="passage" viewBox="0 0 32 32" fill="currentColor">
+    <path d="M3 26V13a13 13 0 0 1 26 0v13h-5V13a8 8 0 0 0-16 0v13ZM1 28h30v3H1z"/>
+    <path d="M10 15h7l-3-3 2-2 6 6-6 6-2-2 3-3h-7Z"/>
+  </symbol>
+  <symbol id="lock" viewBox="0 0 24 24" fill="currentColor">
+    <path d="M6 10V7a6 6 0 0 1 12 0v3h-3V7a3 3 0 0 0-6 0v3Z"/>
+    <path fill-rule="evenodd" d="M5 9h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2Zm7 3a2.3 2.3 0 0 0-1.2 4.3V19h2.4v-2.7A2.3 2.3 0 0 0 12 12Z"/>
+  </symbol>
+  <symbol id="done" viewBox="0 0 32 32" fill="currentColor">
+    <path fill-rule="evenodd" d="M16 0 21 4l7 1v7l4 4-4 5v6l-7 1-5 4-5-4-7-1v-6l-4-5 4-4V5l7-1Zm-2.5 22.8L25 11.5 22.5 9l-9 9-4.2-4.2-2.5 2.5z"/>
+  </symbol>
+  <symbol id="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m3 12 6 6L21 6"/>
+  </symbol>
+  <symbol id="download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 2v13m-5-5 5 5 5-5M3 16v5h18v-5"/>
+  </symbol>
+  <symbol id="undo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M9 4 3 10l6 6M4 10h10q7 0 7 7v2"/>
+  </symbol>
+  <symbol id="retry" viewBox="0 0 24 24" fill="currentColor">
+    <path d="M5 5a10 10 0 1 1-2 12l3-1a7 7 0 1 0 1-9l4 4H1V1z"/>
+  </symbol>
+  <symbol id="cancel" viewBox="0 0 24 24" fill="currentColor">
+    <path d="m3 5 2-2 7 6 7-6 2 2-6 7 6 7-2 2-7-6-7 6-2-2 6-7z"/>
+  </symbol>
+  <symbol id="skull" viewBox="0 0 32 32">
+    <path fill="#f3cf94" d="M3 18V9L9 3h14l6 6v9l-5 5v5h-4v-4h-2v5h-4v-5h-2v4H8v-5Z"/>
+    <path fill="#571c27" d="M7 11l7 3v4H9l-2-2zm18 0-7 3v4h5l2-2zm-9 5 3 6h-6z"/>
+  </symbol>
+  <symbol id="heart" viewBox="0 0 24 24">
+    <path fill="currentColor" d="M12 22 2 12C-5 3 6-2 12 5c6-7 17-2 10 7z"/>
+  </symbol>
+  <symbol id="red-suits" viewBox="0 0 48 24" fill="currentColor">
+    <use href="#heart" width="22" height="22" y="1"/>
+    <path d="m37 0 9 12-9 12-9-12z"/>
+  </symbol>
+  <symbol id="black-suits" viewBox="0 0 48 24" fill="currentColor">
+    <circle cx="11" cy="6" r="5.5"/><circle cx="5.5" cy="13.5" r="5.5"/><circle cx="16.5" cy="13.5" r="5.5"/>
+    <path d="M10 8h2q-1 10 4 15H6q5-5 4-15ZM37 0c-3 5-11 9-11 14a5.8 5.8 0 0 0 10 3q0 3-4 6h10q-4-3-4-6a5.8 5.8 0 0 0 10-3c0-5-8-9-11-14Z"/>
+  </symbol>
+  <symbol id="court" viewBox="0 0 64 58">
+    <g stroke="#161e2c" stroke-width="1.25" stroke-linejoin="round">
+      <path fill="#294976" d="M1 57V40l22-9L26 8h22v21l-9 6 24 10v12Z"/>
+      <path fill="#f2c255" d="M4 55 9 5l5-4 3 7-8 48z"/>
+      <path fill="#fff4d5" d="m25 15 16-2 4 6-2 8-7 7-11-6v-3l-4-1 4-5z"/>
+      <path fill="#152439" d="M32 15q4 5 4 13l4-1-3 6 12-3 1-16z"/>
+      <path fill="#bf2432" d="M19 13 27 2l20 1 7 10-11 3z"/>
+      <path fill="#ffd468" d="m17 12 36-1v5l-36 1zm13 22 10-3 6 4-16 7-13-9 5-3z"/>
+      <path fill="none" d="m26 20 5-1m-5 9 5-1m-4-5 3-1"/>
+      <path fill="#bf2432" d="m1 57 1-14 10-6 33 20zm32-4 23-14 7 4-21 14z"/>
+      <path fill="#ffd468" d="m8 41 24 16h-7L5 45zm39 5 6-4 4 3-7 4z"/>
+    </g>
+    <path fill="#ffcf5a" d="M22 10 27 4l5 6 5-6 6 6zm20 8 3 2-5 5zm-28 28 5 4-4 3-5-4z"/>
+  </symbol>
+</defs>
+</svg>
+
+<template id="componentes">
+<main class="board">
+  <header class="top">
+    <h1 class="brand"><svg><use href="#logo"/></svg><span>Scoundrel</span></h1>
+    <button class="utility open-settings" title="Configurações" aria-label="Configurações">
+      <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round"><circle cx="12" cy="12" r="3.4"/><path d="M10 2h4l.7 2.5 2 .9L19 4.2 21.8 7l-1.2 2.3.9 2 1.5.3v2.6l-2.4.8-.9 1.9 1 2-2.8 2.6-2.2-1.4-2 .6-.5 2h-3l-.7-2.3-2-.9-2.2 1.2-2.6-2.9 1.3-2.2-.7-2L1 13v-3l2.4-.7.9-2-1.1-2 2.9-2.5L8 4.3l1.6-.4z"/></svg>
+      <span>Configurações</span>
+    </button>
+    <button class="utility help" title="Como jogar" aria-label="Como jogar">
+      <svg aria-hidden="true"><use href="#book"/></svg>
+    </button>
+    <button class="utility reset" title="Nova partida" aria-label="Nova partida">
+      <svg aria-hidden="true"><use href="#retry"/></svg>
+    </button>
+  </header>
+  <section class="stats" aria-label="Partida">
+    <div class="stat health"><svg><use href="#ruby"/></svg><div><b class="life"></b><div class="meter"><i></i></div></div></div>
+    <div class="stat" title="Soma da força dos monstros derrotados"><svg><use href="#cup"/></svg><div><b class="points"></b><small class="kills"></small></div></div>
+    <div class="stat"><svg><use href="#deck"/></svg><div><b class="left"></b><small>no monte</small></div></div>
+    <div class="stat"><svg><use href="#potion"/></svg><div><b>Cura</b><small class="heal"></small></div></div>
+  </section>
+  <section class="table">
+    <div class="heading">
+      <h2></h2><div class="steps" aria-hidden="true"><i></i><i></i><i></i></div><p></p>
+    </div>
+    <div class="hand"><div class="slot"></div><div class="slot"></div><div class="slot"></div><div class="slot"></div></div>
+  </section>
+  <section class="dock" aria-label="Ações da sala">
+    <div class="gear">
+      <div class="equip" role="group">
+        <div class="equipped-card"></div>
+        <button class="attack" type="button" aria-label="Atacar com a arma equipada" title="Atacar com a arma equipada" disabled>
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <g stroke-linejoin="round">
+              <path fill="#fff4cc" stroke="#662317" stroke-width="1.6" d="M12 11l9 2 25 28-6 5-27-26z"/>
+              <path fill="#cfb891" d="m14 14 29 29-3 2-26-26z"/>
+              <path fill="#fff9df" stroke="#702719" stroke-width="2" d="m52 11-9 2-25 28 6 5 27-26z"/>
+              <path fill="#d4b48b" d="M50 14 21 43l3 2 26-26z"/>
+              <path stroke="#592318" stroke-width="7" d="m23 41-9 9m27-9 9 9"/>
+              <path stroke="#ffdc7d" stroke-width="4" d="m23 41-9 9m27-9 9 9"/>
+              <path fill="#ffcf65" stroke="#702719" stroke-width="1.5" d="M12 37l3-4 16 16-4 3-5-8zm40 0-3-4-16 16 4 3 5-8z"/>
+              <g fill="#fff1b1"><circle cx="14" cy="50" r="3"/><circle cx="50" cy="50" r="3"/><path d="m32 7 1.5 5L38 14l-4.5 1.5L32 21l-1.5-5.5L26 14l4.5-2z"/></g>
+            </g>
+          </svg>
+        </button>
+      </div>
+      <div class="pile" role="group" aria-label="Monstros derrotados com a arma">
+        <div class="pile-head"><strong>Monstros</strong><span class="limit"></span></div>
+        <div class="stack" role="list"></div>
+      </div>
+    </div>
+    <div class="methods" role="group" aria-label="Escolha da jogada">
+      <button class="method armed"></button>
+      <button class="method unarmed"></button>
+    </div>
+    <div class="outcome" aria-live="polite"></div>
+    <div class="buttons">
+      <button class="escape" aria-pressed="false"><svg aria-hidden="true"><use href="#leave"/></svg>Fugir</button>
+      <button class="undo" aria-label="Desfazer" title="Desfazer" disabled><svg aria-hidden="true"><use href="#undo"/></svg></button>
+      <button class="redo" aria-label="Refazer" title="Refazer" disabled><svg aria-hidden="true"><use href="#undo"/></svg></button>
+      <button class="go" disabled><svg aria-hidden="true"><use href="#lock"/></svg>Próxima sala</button>
+    </div>
+  </section>
+</main>
+</template>
+<section class="board" data-preview="scoundrel" aria-label="Mesa" data-cols="12" data-row="20">
+  <div data-item="titulo" aria-label="Título" data-rect="1 1 6 2" data-min="6 2" data-fonte=".brand"></div>
+  <div data-item="atalhos" aria-label="Atalhos" data-rect="7 1 6 2" class="atalhos" data-fonte=".utility"></div>
+  <div data-item="vida" aria-label="Vida" data-rect="1 3 3 2" data-min="3 2" class="medida" data-fonte=".health"></div>
+  <div data-item="pontos" aria-label="Pontos" data-rect="4 3 3 2" data-min="3 2" class="medida" data-fonte=".stat:has(.points)"></div>
+  <div data-item="monte" aria-label="Monte" data-rect="7 3 3 2" data-min="3 2" class="medida" data-fonte=".stat:has(.left)"></div>
+  <div data-item="cura" aria-label="Cura" data-rect="10 3 3 2" data-min="3 2" class="medida" data-fonte=".stat:has(.heal)"></div>
+  <div data-item="sala" aria-label="Sala" data-rect="1 5 12 1" data-min="9 1" data-fonte=".heading"></div>
+  <div data-item="carta1" aria-label="Carta 1" data-rect="2 6 5 6" data-min="3 4" class="hand" data-fonte=".slot"></div>
+  <div data-item="carta2" aria-label="Carta 2" data-rect="7 6 5 6" data-min="3 4" class="hand" data-fonte=".slot"></div>
+  <div data-item="carta3" aria-label="Carta 3" data-rect="2 12 5 6" data-min="3 4" class="hand" data-fonte=".slot"></div>
+  <div data-item="carta4" aria-label="Carta 4" data-rect="7 12 5 6" data-min="3 4" class="hand" data-fonte=".slot"></div>
+  <div data-item="arma" aria-label="Arma" data-rect="1 18 5 3" data-min="5 3" data-fonte=".equip"></div>
+  <div data-item="pilha" aria-label="Monstros" data-rect="6 18 7 3" data-min="4 3" data-fonte=".pile"></div>
+  <div data-item="combate" aria-label="Ataques" data-rect="1 21 12 2" data-min="10 2" data-fonte=".methods"></div>
+  <div data-item="mensagem" aria-label="Mensagem" data-rect="1 23 12 2" data-min="10 2" data-fonte=".outcome"></div>
+  <div data-item="fugir" aria-label="Fugir" data-rect="1 25 4 2" data-min="3 2" class="buttons" data-fonte=".escape"></div>
+  <div data-item="desfazer" aria-label="Desfazer jogada" data-rect="5 25 4 2" data-min="3 2" class="buttons" data-fonte=".undo"></div>
+  <div data-item="refazer" aria-label="Refazer jogada" data-rect="9 25 4 2" data-min="3 2" class="buttons" data-fonte=".redo"></div>
+  <div data-item="passagem" aria-label="Passagem" data-rect="1 27 12 2" data-min="10 2" class="buttons" data-fonte=".go"></div>
+</section>
+<div class="info rules" hidden role="dialog" aria-label="Como jogar">
+  <div class="paper">
+    <div class="bar"><svg aria-hidden="true"><use href="#book"/></svg><h2>Como jogar</h2><button class="close" aria-label="Fechar ajuda"><svg><use href="#cancel"/></svg></button></div>
+    <section class="manual" tabindex="0" aria-label="Manual e dicas">
+    <strong>Dicas desta sala</strong>
+    <div class="tips"></div>
+    <p>Comece com 20 de vida e sobreviva às 44 cartas. Escolha 3 das 4 cartas. A que sobrar vai para a próxima sala. Você pode fugir antes da primeira escolha, mas nunca duas vezes seguidas. Na última sala, resolva as duas cartas sem fugir.</p>
+    <div class="guide"><i data-face="J♠"></i><p><strong>Combater · ♣ ♠</strong>Toque no monstro para comparar o dano. O coração indica o custo em vida e a caveira avisa de um golpe fatal. Toque na arma ou no punho para atacar.</p></div>
+    <div class="guide"><i data-face="5♦"></i><p><strong>Equipar · ♦</strong>Toque na carta ou solte no espaço da arma. A nova arma substitui a anterior e limpa a pilha.</p></div>
+    <div class="guide"><i data-face="6♥"></i><p><strong>Curar · ♥</strong>Toque na carta ou solte na barra de vida. Só a primeira cura da sala vale, até 20 de vida.</p></div>
+    <details><summary>Combate e limite da arma</summary>
+      <p>Sem arma, você perde a força do monstro em vida. Com arma, subtraia a proteção dela. A espada 5 contra o valete 11 custa 6 de vida.</p>
+      <p>Depois do primeiro abate com a arma, use-a apenas contra monstros de força menor que o último da pilha. A mão vazia preserva esse limite.</p>
+      <p>Soltar o monstro no punho, na arma ou na pilha aplica o golpe na hora. As espadas cruzadas também atacam com a arma equipada. Se o ataque for fatal, você pode desfazê-lo na tela de derrota.</p>
+    </details>
+    <details><summary>Controles, pontos e créditos</summary>
+      <p>Depois da terceira escolha, toque em Abrir próxima sala. Para fugir, toque em Fugir e depois em Confirmar fuga. Toque novamente em Fugir ou no monstro selecionado para cancelar a seleção.</p>
+      <p>A seta para a esquerda desfaz e a da direita refaz jogadas e mudanças de posição na sala atual. Uma nova ação substitui as que você desfez. Ao avançar ou fugir, você não pode voltar à sala anterior.</p>
+      <p>Arraste para reorganizar a mão ou use Alt + setas. Isso não gasta uma escolha. Use Tab para navegar, Enter para selecionar e Esc para cancelar.</p>
+      <p>Durante o jogo, os pontos somam a força dos monstros vencidos. Na vitória, seu placar final é a vida restante. Se terminar com 20 e a última carta for de copas, some o valor dela, mesmo se foi descartada sem cura.</p>
+      <p>Na derrota, desconte de zero a força dos monstros que sobraram na sala e no monte. O monstro do golpe fatal não entra nessa soma.</p>
+      <p>Adaptação web não oficial de Scoundrel, jogo criado por Zach Gage e Kurt Bieg. © 2011 Zach Gage e Kurt Bieg.</p>
+    </details>
+    <details><summary>Bestiário</summary>
+      <p>Feras de paus e assombrações de espadas. Cada dupla tem a mesma força. Nas figuras e nos ases, o escudo mostra o valor do ataque.</p>
+      <div class="bestiary"></div>
+    </details>
+    <details><summary>Cura de copas</summary>
+      <p>Cada item recupera a quantidade de vida indicada na carta. Mesmo com a vida cheia, usar uma carta de copas consome a cura da sala.</p>
+      <div class="items provisions"></div>
+    </details>
+    <details><summary>Armas de ouros</summary><div class="items arsenal"></div></details>
+    </section>
+    <button class="primary"><svg aria-hidden="true"><use href="#deck"/></svg>Voltar à mesa</button>
+  </div>
+</div>
+<div class="info settings" hidden role="dialog" aria-label="Configurações">
+  <div class="paper">
+    <div class="bar"><svg aria-hidden="true"><use href="#logo"/></svg><h2>Configurações</h2><button class="close" aria-label="Voltar à mesa"><svg aria-hidden="true"><use href="#cancel"/></svg></button></div>
+    <div class="inside">
+      <section>
+        <div class="pref"><strong>Cartas</strong>
+          <div class="themes" role="group" aria-label="Estilo das cartas">
+            <button data-theme="rpg" aria-pressed="true">RPG</button>
+            <button data-theme="classic" aria-pressed="false">Baralho</button>
+          </div>
+        </div>
+        <h3>Fundo da mesa</h3>
+        <div class="felts">
+          <button data-bg="teal"><i style="background-color:#184847"></i>Masmorra</button>
+          <button data-bg="green"><i style="background-color:#176447"></i>Feltro</button>
+          <button data-bg="wine"><i style="background-color:#743343"></i>Vinho</button>
+          <button data-bg="night"><i style="background-color:#303b61"></i>Noite</button>
+        </div>
+      </section>
+      <section class="toggles">
+        <label><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5 22 2v15a4 3 0 1 1-3-3V7l-9 2v10a4 3 0 1 1-3-3V5z"/></svg>Música<input type="checkbox" role="switch" data-pref="music"></label>
+        <label><svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 8h4l6-5v18l-6-5H2z"/><path d="M15 8q5 4 0 8m3-11q8 7 0 14" fill="none" stroke="currentColor" stroke-width="2"/></svg>Efeitos sonoros<input type="checkbox" role="switch" data-pref="effects"></label>
+        <div class="sounds">
+          <select aria-label="Som de exemplo">
+            <option value="battle">Batalha</option><option value="execute">Executar</option>
+            <option value="flee">Fugir</option><option value="defeat">Derrota</option>
+            <option value="victory">Vitória</option>
+          </select>
+          <button class="listen"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 3v18l15-9z"/></svg>Ouvir</button>
+        </div>
+        <label><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M4 6v12M1 9v6M20 6v12m3-9v6"/></svg><span>Vibração<small class="sub"></small></span><input type="checkbox" role="switch" data-pref="haptic"></label>
+      </section>
+    </div>
+    <p class="notice" role="status">Ouvir não ativa os efeitos. Os ajustes valem até recarregar a página.</p>
+    <p class="save-status" role="status" hidden></p>
+    <div class="app-access">
+      <p class="offline" role="status" hidden></p>
+      <button class="primary install" aria-label="Instalar Scoundrel" hidden><svg aria-hidden="true"><use href="#download"/></svg>Instalar</button>
+    </div>
+  </div>
+</div>
+<div class="info end" hidden role="dialog" aria-label="Resultado">
+  <div class="paper">
+    <svg class="seal" aria-hidden="true"></svg>
+    <h2></h2><p></p>
+    <div class="totals"><div><b></b>Pontos</div><div><b></b>Abates</div><div><b></b>Sala</div></div>
+    <button class="undo" aria-label="Desfazer última jogada" title="Desfazer última jogada"><svg aria-hidden="true"><use href="#undo"/></svg></button>
+    <button class="primary"><svg aria-hidden="true"><use href="#retry"/></svg>Nova partida</button>
+  </div>
+</div>
+<div class="info reinicio" hidden role="dialog" aria-labelledby="novo-jogo">
+  <div class="paper">
+    <h2 id="novo-jogo">Nova partida?</h2>
+    <p>Embaralhar as 44 cartas encerra esta partida e mantém o layout.</p>
+    <button class="voltar">Voltar à mesa</button>
+    <button class="primary">Embaralhar</button>
+  </div>
+</div>
+<script>
+(() => {
+  'use strict'
+  const tela = document.querySelector('#pe-source')
+  tela.classList.add('screen')
+  const original = document.querySelector('#componentes').content
+  for (const bloco of tela.querySelectorAll('[data-fonte]')) {
+    const seletor = bloco.dataset.fonte
+    if (seletor === '.utility') bloco.append(...original.querySelectorAll(seletor))
+    else {
+      const componente = original.querySelector(seletor)
+      if (!componente) throw new Error('Componente ausente na mesa: ' + seletor)
+      bloco.append(componente)
+    }
+  }
+  document.querySelector('#componentes').remove()
+  document.title = 'Scoundrel · Mesa editável'
+  const modo = document.querySelector('#pe-mode')
+  const editor = document.querySelector('#pe')
+  function destacar(evento) {
+    const bloco = evento.target.closest('.pe-frame')
+    if (!bloco) return
+    tela.querySelector('.ativo')?.classList.remove('ativo')
+    bloco.classList.add('ativo')
+  }
+  tela.addEventListener('pointerdown', destacar, true)
+  tela.addEventListener('focusin', destacar)
+
+  // O filete da referência separa as cartas da arma só na composição inicial.
+  const mesaVisual = tela.querySelector('.board')
+  const blocos = Array.from(mesaVisual.querySelectorAll('[data-item]'))
+  function atualizarMoldura() {
+    mesaVisual.classList.toggle('original', !editor.classList.contains('editing') && blocos.every(bloco => {
+      const quadro = bloco.closest('.pe-frame')
+      const [x,y,w,h] = bloco.dataset.rect.split(' ')
+      return quadro && !quadro.hidden && quadro.style.gridColumn === x + ' / span ' + w
+        && quadro.style.gridRow === y + ' / span ' + h
+    }))
+  }
+  document.addEventListener('DOMContentLoaded', atualizarMoldura)
+  new MutationObserver(() => {
+    // Ao segurar uma carta, o editor assume o gesto antes de a carta receber pointerup.
+    if (editor.classList.contains('editing')) cancelDrag()
+    atualizarMoldura()
+  }).observe(editor, {attributeFilter:['class']})
+  new MutationObserver(() => {
+    modo.disabled = mesaVisual.inert
+  }).observe(mesaVisual, {attributeFilter:['inert']})
+
+  const catalogo = new Map()
+const valores = [...'23456789', '10', ...'JQKA']
+for (const [naipe, tipo] of Object.entries({ '♣': 'monstro', '♠': 'monstro', '♦': 'arma', '♥': 'pocao' })) {
+  const faces = tipo === 'monstro' ? valores : valores.slice(0, 9)
+  faces.forEach((face, i) => {
+    const id = face + naipe
+    catalogo.set(id, Object.freeze({ id, tipo, valor: i + 2, naipe, face }))
+  })
+}
+
+function carta(id) {
+  return catalogo.get(id)
+}
+
+function validarOrdem(ordem) {
+  if (!Array.isArray(ordem) || ordem.length !== catalogo.size ||
+      new Set(ordem).size !== catalogo.size || ![...ordem].every(id => catalogo.has(id))) {
+    throw new TypeError('A partida exige as 44 cartas de Scoundrel, sem repetições.')
+  }
+}
+
+function baralho(entrada = [...catalogo.keys()]) {
+  const ordem = entrada.filter(id => id !== '🃏' && !/^[JQKA][♦♥]$/u.test(id))
+  validarOrdem(ordem)
+  return ordem
+}
+
+function embaralhar(aleatorio = Math.random) {
+  const ordem = baralho()
+  for (let i = ordem.length - 1; i > 0; i--) {
+    const sorteio = aleatorio()
+    if (!Number.isFinite(sorteio) || sorteio < 0 || sorteio >= 1) throw new RangeError('Sorteio fora do intervalo [0, 1).')
+    const j = Math.floor(sorteio * (i + 1))
+    ;[ordem[i], ordem[j]] = [ordem[j], ordem[i]]
+  }
+  return ordem
+}
+
+
+function iniciar(ordem = embaralhar()) {
+  validarOrdem(ordem)
+  return {
+    versao: 1, revisao: 0, fase: 'jogando', vida: 20,
+    numero: 1, sala: ordem.slice(0, 4), monte: ordem.slice(4),
+    descarte: [], arma: null, pilha: [], ultimo: null,
+    resolvidas: 0, pocaoUsada: false, fugiu: false, final: false,
+  }
+}
+
+function progresso(estado) {
+  const fatal = estado.fase === 'derrota' ? estado.ultimo.carta : null
+  const monstros = [...estado.descarte, ...estado.pilha].filter(id =>
+    id !== fatal && carta(id).tipo === 'monstro')
+  return {
+    abates: monstros.length, total: 26,
+    forca: monstros.reduce((soma, id) => soma + carta(id).valor, 0),
+  }
+}
+
+function bonusFinal(fase, vida, id) {
+  if (fase !== 'vitoria' || vida !== 20) return 0
+  const ultima = carta(id)
+  return ultima.tipo === 'pocao' ? ultima.valor : 0
+}
+
+function placar(estado) {
+  if (estado.fase === 'jogando') return null
+  const { vida, ultimo } = estado
+  const bonus = bonusFinal(estado.fase, vida, ultimo.carta)
+  // D4: o monstro do golpe fatal já saiu da sala antes da pontuação.
+  const penalidade = estado.fase === 'derrota'
+    ? [...estado.sala, ...estado.monte]
+      .filter(id => carta(id)?.tipo === 'monstro')
+      .reduce((soma, id) => soma + carta(id).valor, 0)
+    : 0
+  return { vida, bonus, penalidade, pontos: vida + bonus - penalidade }
+}
+
+// D1: o limite inclusivo depende só do último abate com esta arma.
+function limiteDaPilha(pilha) {
+  return pilha.length ? carta(pilha.at(-1)).valor - 1 : null
+}
+
+function salaConcluida(estado) {
+  return estado.fase === 'jogando' && !estado.final && estado.resolvidas === 3
+}
+
+function mesa(estado) {
+  const { revisao, fase, vida, numero, sala, monte, descarte, arma, pilha,
+    resolvidas, pocaoUsada, fugiu, final } = estado
+  return {
+    revisao, fase, vida, numero, sala: [...sala], monte: monte.length, descarte: descarte.length,
+    arma, pilha: [...pilha], limite: limiteDaPilha(pilha),
+    resolvidas, pocaoUsada, fugiu, final, podeAvancar: salaConcluida(estado),
+    restantes: fase !== 'jogando' ? 0 : final ? sala.filter(Boolean).length : 3 - resolvidas,
+    progresso: progresso(estado), placar: placar(estado),
+  }
+}
+
+function bloquear(codigo, motivo) {
+  return { ok: false, codigo, motivo }
+}
+
+function preverFuga(estado) {
+  if (estado.final) return bloquear('ultima_sala', 'Resolva todas as cartas da última sala.')
+  if (estado.resolvidas) return bloquear('sala_iniciada', 'Você já fez uma escolha nesta sala.')
+  if (estado.fugiu) return bloquear('fuga_seguida', 'Você fugiu da sala anterior. Enfrente esta.')
+  return { ok: true, efeito: { acao: 'fugir', devolvidas: [...estado.sala] } }
+}
+
+function previa(estado, comando) {
+  if (estado.fase !== 'jogando') return bloquear('encerrada', 'A partida terminou.')
+  if (comando?.revisao !== estado.revisao) return bloquear('revisao', 'A mesa mudou. Escolha de novo.')
+  const { acao, carta: id } = comando
+  if (acao === 'avancar' && id === undefined) {
+    return salaConcluida(estado)
+      ? { ok: true, efeito: { acao } }
+      : bloquear('sem_passagem', 'Complete as três escolhas de uma sala comum para avançar.')
+  }
+  if (salaConcluida(estado)) {
+    return bloquear('sala_concluida', 'Abra a próxima sala ou desfaça a última jogada.')
+  }
+  if (acao === 'fugir' && id === undefined) return preverFuga(estado)
+  const alvo = carta(id)
+  if (!alvo || !estado.sala.includes(id)) return bloquear('ausente', 'Escolha uma carta aberta na sala.')
+  const efeito = {
+    acao, carta: id, dano: 0, cura: 0, usouPocao: false,
+    arma: estado.arma, pilha: [...estado.pilha], descartadas: [],
+  }
+  if (alvo.tipo === 'pocao' && (acao === 'beber' || acao === 'descartar')) {
+    if (estado.pocaoUsada && acao === 'beber') {
+      return bloquear('cota', 'Você já usou uma poção nesta sala. Só pode descartá-la sem cura.')
+    }
+    if (!estado.pocaoUsada && acao === 'descartar') {
+      return bloquear('primeira_pocao', 'A primeira poção escolhida é usada mesmo com a vida cheia.')
+    }
+    efeito.usouPocao = acao === 'beber'
+    if (efeito.usouPocao) efeito.cura = Math.min(20 - estado.vida, alvo.valor)
+    efeito.descartadas.push(id)
+  } else if (alvo.tipo === 'arma' && acao === 'equipar') {
+    if (estado.arma) efeito.descartadas.push(estado.arma, ...estado.pilha)
+    efeito.arma = id
+    efeito.pilha = []
+  } else if (alvo.tipo === 'monstro' && acao === 'comArma') {
+    if (!estado.arma) return bloquear('sem_arma', 'Equipe uma arma antes de atacar com ela.')
+    const limite = limiteDaPilha(estado.pilha)
+    if (limite === 1) {
+      return bloquear('limite', 'Nenhum monstro tem força menor que 2. Troque de arma ou lute sem ela.')
+    }
+    if (limite != null && alvo.valor > limite) {
+      return bloquear('limite', `Sua arma só enfrenta força até ${limite}. Este monstro tem força ${alvo.valor}.`)
+    }
+    efeito.dano = Math.max(0, alvo.valor - carta(estado.arma).valor)
+    efeito.pilha.push(id)
+  } else if (alvo.tipo === 'monstro' && acao === 'semArma') {
+    efeito.dano = alvo.valor
+    efeito.descartadas.push(id)
+  } else {
+    return bloquear('acao', 'Essa ação não vale para a carta escolhida.')
+  }
+  efeito.vida = Math.max(0, estado.vida + efeito.cura - efeito.dano)
+  efeito.limite = limiteDaPilha(efeito.pilha)
+  const ultima = estado.final && estado.sala.filter(Boolean).length === 1
+  efeito.fase = efeito.vida === 0 ? 'derrota' : ultima ? 'vitoria' : 'jogando'
+  efeito.bonus = bonusFinal(efeito.fase, efeito.vida, id)
+  return { ok: true, efeito }
+}
+
+function abrirSala(estado, fugiu) {
+  const herdada = estado.sala.find(Boolean) ?? null
+  const sala = estado.sala.map(id => id ?? estado.monte.shift() ?? null)
+  Object.assign(estado, {
+    numero: estado.numero + 1, sala, final: sala.includes(null),
+    resolvidas: 0, pocaoUsada: false, fugiu,
+  })
+  return { acao: 'abrirSala', numero: estado.numero, herdada, final: estado.final }
+}
+
+function aplicar(estado, comando) {
+  const resultado = previa(estado, comando)
+  if (!resultado.ok) return resultado
+  const { efeito } = resultado
+  const novo = { ...estado, revisao: estado.revisao + 1, monte: [...estado.monte] }
+  const eventos = [efeito]
+  if (efeito.acao === 'avancar') {
+    eventos.push(abrirSala(novo, false))
+  } else if (efeito.acao === 'fugir') {
+    novo.monte.push(...estado.sala)
+    novo.sala = Array(4).fill(null)
+    eventos.push(abrirSala(novo, true))
+  } else {
+    novo.sala = estado.sala.map(id => id === efeito.carta ? null : id)
+    novo.resolvidas++
+    novo.vida = efeito.vida
+    novo.arma = efeito.arma
+    novo.pilha = [...efeito.pilha]
+    novo.descarte = [...estado.descarte, ...efeito.descartadas]
+    novo.pocaoUsada ||= efeito.usouPocao
+    novo.ultimo = { acao: efeito.acao, carta: efeito.carta, usouPocao: efeito.usouPocao }
+    novo.fase = efeito.fase
+    if (novo.fase !== 'jogando') {
+      eventos.push({ acao: 'encerrar', fase: novo.fase, placar: placar(novo) })
+    }
+  }
+  return { ok: true, estado: novo, eventos }
+}
+
+function opcoes(estado, id) {
+  if (!id || !estado.sala.includes(id) || salaConcluida(estado)) return []
+  const tipo = carta(id).tipo
+  const acoes = tipo === 'monstro' ? ['comArma', 'semArma']
+    : tipo === 'arma' ? ['equipar']
+    : estado.pocaoUsada ? ['beber', 'descartar'] : ['beber']
+  return acoes.map(acao => {
+    const comando = { revisao: estado.revisao, acao, carta: id }
+    return { comando, ...previa(estado, comando) }
+  })
+}
+
+
+function mesmaSala(sala, outra) {
+  return Array.isArray(sala) && sala.length === 4 && sala.every((id, i) => id === outra[i])
+}
+
+// A ordem visual também determina quais cartas voltam ao fundo numa fuga.
+function ordenar(estado, sala) {
+  if (!Array.isArray(sala) || sala.length !== 4) throw new Error('Sala inválida')
+  const disponiveis = [...estado.sala]
+  for (const id of sala) {
+    const posicao = disponiveis.indexOf(id)
+    if (posicao < 0) throw new Error('A sala mudou')
+    disponiveis.splice(posicao, 1)
+  }
+  return { ...estado, sala: [...sala] }
+}
+
+// O motor produz novos estados sem alterar os anteriores. Em memória, basta
+// andar entre eles. No navegador, gravamos só as ações e a posição atual.
+function partida(ordem = embaralhar()) {
+  return criarPartida(ordem)
+}
+
+function criarPartida(ordem, registro) {
+  const estados = [iniciar(ordem)]
+  const inicial = [...ordem]
+  const jogadas = []
+  let posicao = 0
+
+  function naSalaAtual(indice) {
+    return estados[indice]?.numero === estados[posicao].numero
+  }
+
+  function registrar(passo, estado) {
+    // Só uma mudança aceita substitui as ações desfeitas.
+    jogadas.length = posicao
+    estados.length = posicao + 1
+    jogadas.push(passo)
+    estados.push(estado)
+    posicao++
+  }
+
+  const jogo = {
+    mesa: () => mesa(estados[posicao]),
+    salvar: () => JSON.stringify({
+      versao: 3, ordem: inicial, jogadas, posicao, sala: estados[posicao].sala,
+    }),
+    get podeDesfazer() { return naSalaAtual(posicao - 1) },
+    get podeRefazer() { return naSalaAtual(posicao + 1) },
+    desfazer() {
+      if (!jogo.podeDesfazer) return false
+      posicao--
+      return true
+    },
+    refazer() {
+      if (!jogo.podeRefazer) return false
+      posicao++
+      return true
+    },
+    organizar(sala) {
+      const atual = estados[posicao]
+      if (mesmaSala(sala, atual.sala)) return false
+      if (atual.fase !== 'jogando') throw new Error('A partida terminou')
+      if (mesa(atual).podeAvancar) throw new Error('A sala já foi concluída')
+      const novo = ordenar(atual, sala)
+      registrar({ acao: 'organizar', sala: novo.sala }, novo)
+      return true
+    },
+    jogar(comando) {
+      const resultado = aplicar(estados[posicao], comando)
+      if (!resultado.ok) return resultado
+      const { acao, carta } = comando
+      registrar({ acao, carta }, resultado.estado)
+      return { ok: true, eventos: resultado.eventos }
+    },
+  }
+  if (registro) {
+    // Validar toda a sequência antes de restaurar a posição salva. Nas versões
+    // antigas a terceira escolha incluía a compra da sala seguinte.
+    const { versao, sala } = registro
+    let posicaoSalva = 0
+    function reproduzir(acao, carta) {
+      const resultado = jogo.jogar({ revisao: estados[posicao].revisao, acao, carta })
+      if (!resultado.ok) throw new Error(resultado.motivo)
+    }
+    for (const [i, passo] of registro.jogadas.entries()) {
+      if (versao === 1) jogo.organizar(passo.sala)
+      if (versao >= 2 && passo.acao === 'organizar') {
+        if (!jogo.organizar(passo.sala)) throw new Error('Movimento inválido')
+      } else {
+        if (versao < 3 && passo.acao === 'avancar') throw new Error('Partida incompatível')
+        reproduzir(passo.acao, passo.carta)
+        if (versao < 3 && jogo.mesa().podeAvancar) reproduzir('avancar')
+      }
+      if (i + 1 === registro.posicao) posicaoSalva = posicao
+    }
+    if (versao === 1) {
+      jogo.organizar(sala)
+    } else {
+      posicao = posicaoSalva
+      if (!mesmaSala(sala, estados[posicao].sala)) throw new Error('Sala incompatível com o histórico')
+      // Uma gravação antiga pode incluir uma fuga ou passagem desfeita.
+      const limite = estados.findIndex((_, i) => i > posicao && !naSalaAtual(i))
+      if (limite !== -1) {
+        if (versao === 3) throw new Error('Histórico de outra sala')
+        estados.length = limite
+        jogadas.length = limite - 1
+      }
+    }
+  }
+  return jogo
+}
+
+function retomar(texto) {
+  const registro = JSON.parse(texto)
+  const { versao, ordem, jogadas, posicao } = registro
+  if (![1, 2, 3].includes(versao) || !Array.isArray(ordem) || !Array.isArray(jogadas)) {
+    throw new Error('Partida incompatível')
+  }
+  if (versao >= 2 && (!Number.isInteger(posicao) || posicao < 0 || posicao > jogadas.length)) {
+    throw new Error('Posição inválida')
+  }
+  return criarPartida(ordem, registro)
+}
+
+
+function descrever(mesa, opcao) {
+  const { comando, efeito, motivo } = opcao
+  const { acao, carta: id } = comando
+  const rotulo = {
+    fugir: 'Fugir',
+    comArma: mesa.arma ? `Usar ${mesa.arma}` : 'Usar arma',
+    semArma: 'Sem arma',
+    equipar: mesa.arma ? `Trocar ${mesa.arma} por ${id}` : `Equipar ${id}`,
+    beber: `Usar ${id}`,
+    descartar: 'Descartar sem cura',
+  }[acao]
+  if (!opcao.ok) return { ...opcao, rotulo, descricao: motivo }
+
+  let descricao
+  switch (acao) {
+    case 'fugir':
+      descricao = 'Ao fugir, devolva as quatro cartas ao fundo do monte na ordem de leitura da sala. Enfrente a próxima sala.'
+      break
+    case 'comArma':
+    case 'semArma':
+      descricao = `${efeito.dano} de dano. Você fica com ${efeito.vida} de vida.`
+      if (efeito.fase === 'derrota') descricao += ' Derrota.'
+      else if (efeito.limite === 1) descricao += ' Esta arma não poderá enfrentar mais nenhum monstro.'
+      else if (efeito.limite) descricao += ` A arma aceita força até ${efeito.limite}.`
+      else if (mesa.arma) descricao += ' A arma segue sem limite.'
+      break
+    case 'equipar':
+      descricao = mesa.arma
+        ? 'A arma anterior e toda a pilha vão para o descarte. A nova arma começa sem limite.'
+        : 'A arma começa sem limite de força.'
+      break
+    case 'beber':
+      descricao = efeito.cura
+        ? `Recupere ${efeito.cura}. Você fica com ${efeito.vida} de vida.`
+        : 'Vida cheia. Usar a carta consome a cura desta sala mesmo sem recuperar vida.'
+      break
+    case 'descartar':
+      descricao = 'Você gasta uma escolha e descarta a poção sem recuperar vida.'
+      break
+  }
+  if (efeito.bonus) descricao += ` Com 20 de vida, a última poção dá ${efeito.bonus} pontos de bônus.`
+  if (efeito.fase === 'vitoria') descricao += ' Vitória!'
+  return { ...opcao, rotulo, descricao }
+}
+
+function dicasDeCombate(mesa, alvo, ataques) {
+  const dicas = []
+  const [armado, livre] = ataques
+  const menorDano = armado.ok ? armado.efeito.dano : livre.efeito.dano
+  const metodo = armado.ok ? `com ${mesa.arma}` : 'sem arma'
+  for (const id of mesa.sala) {
+    if (carta(id)?.tipo === 'pocao' && !mesa.pocaoUsada && menorDano >= mesa.vida) {
+      const [bebida] = opcoes(mesa, id)
+      if (bebida.efeito.vida > menorDano) {
+        dicas.push(`Use ${id} para ficar com ${bebida.efeito.vida} de vida. Depois, enfrente ${alvo} ${metodo} para sobreviver.`)
+      }
+    }
+    if (carta(id)?.tipo !== 'arma') continue
+    const [troca] = opcoes(mesa, id)
+    const equipada = { ...mesa, arma: troca.efeito.arma, pilha: troca.efeito.pilha, limite: null }
+    const [ataque] = opcoes(equipada, alvo)
+    const { dano } = ataque.efeito
+    if (dano < menorDano) {
+      const risco = ataque.efeito.fase === 'derrota' ? ' Ainda seria uma derrota.' : ''
+      dicas.push(`Se equipar ${id} primeiro, enfrentará ${alvo} com ${dano} de dano.${risco}`)
+    }
+  }
+  return dicas
+}
+
+// Recebe apenas a visão pública. A seleção pertence à interface.
+function ajuda(mesa, id) {
+  const comando = { acao: 'fugir', revisao: mesa.revisao }
+  const fuga = descrever(mesa, { comando, ...previa(mesa, comando) })
+  if (mesa.fase !== 'jogando') {
+    const orientacao = mesa.fase === 'vitoria' ? 'Vitória! Você superou a masmorra.' : 'Derrota. Sua vida chegou a zero.'
+    return { orientacao, opcoes: [], fuga, dicas: [] }
+  }
+  if (mesa.podeAvancar) {
+    const orientacao = 'Sala concluída. Abra a próxima sala ou desfaça uma jogada antes de avançar.'
+    return { orientacao, opcoes: [], fuga, dicas: [] }
+  }
+  const quantidade = mesa.restantes === 1 ? '1 escolha' : `${mesa.restantes} escolhas`
+  const orientacao = mesa.final
+    ? `Última sala. Resolva todas as cartas. Resta${mesa.restantes === 1 ? '' : 'm'} ${quantidade}.`
+    : `Você tem ${quantidade}. Deixe uma carta para a próxima sala.`
+  const opcoesDaCarta = opcoes(mesa, id).map(o => descrever(mesa, o))
+  const dicas = []
+  if (!opcoesDaCarta.length) {
+    dicas.push('Toque em um monstro para comparar os ataques. Copas e ouros são usados na hora.')
+  } else if (carta(id).tipo === 'monstro') {
+    dicas.push(...dicasDeCombate(mesa, id, opcoesDaCarta))
+  }
+  return { orientacao, opcoes: opcoesDaCarta, fuga, dicas }
+}
+
+  const screens = document.querySelectorAll('.screen')
+const suitName = {'♥':'copas','♦':'ouros','♣':'paus','♠':'espadas'}
+const ranks=['2','3','4','5','6','7','8','9','10','J','Q','K','A']
+const value = id => carta(id).valor
+const monsters={
+  '♣': {family:'clubs',names:['Rato','Aranha','Morcego','Víbora','Javali','Lobo','Urso','Ogro','Ciclope','Minotauro','Medusa','Hidra','Dragão']},
+  '♠': {family:'spades',names:['Chama','Caveira','Fantasma','Zumbi','Bruxa','Espectro','Gárgula','Vampiro','Golem','Demônio','Banshee','Lich','Ceifador']}
+}
+const monsterName = id => monsters[id.at(-1)].names[value(id)-2]
+const type = id => ({pocao:'Cura',arma:'Arma',monstro:'Monstro'})[carta(id)?.tipo]
+const targets = (root, selector) => [...root.querySelectorAll(selector)]
+function classicArt(rank, suit) {
+  if (rank === 'A') return '<text x="50" y="91" font-size="62">'+suit+'</text>'
+  if (['J','Q','K'].includes(rank)) {
+    const crown = rank==='J'?'':'<path d="M36 17l8 4 7-7 7 7 8-4-3 10H39z" fill="#ffd468" stroke="#161e2c"/>'
+    const half = '<use href="#court" x="18" y="13" width="64" height="58"/>'+crown
+    return '<rect x="18" y="13" width="64" height="114" fill="#fffdf6" stroke="#182c37"/>'+half+'<g transform="rotate(180 50 70)">'+half+'</g>'
+  }
+  const rows = {2:[25,115],3:[25,70,115],4:[27,113],5:[27,113],6:[26,70,114],
+                7:[26,70,114],8:[26,70,114],9:[23,54,86,117],10:[23,54,86,117]}
+  const extra = {5:[70],7:[48],8:[48,92],9:[70],10:[39,101]}
+  const points = rows[rank].flatMap(y => (rank < 4 ? [50] : [30,70]).map(x=>[x,y]))
+  for (const y of extra[rank] || []) points.push([50,y])
+  return points.map(([x,y])=>'<text transform="translate('+x+' '+y+') rotate('+(y>70?180:0)+')" y="8" font-size="25">'+suit+'</text>').join('')
+}
+const weaponNames={2:'Faca',3:'Adaga',4:'Machado',5:'Espada',6:'Maça',7:'Lança',8:'Espada longa',9:'Alabarda',10:'Martelo'}
+const weaponName=id=>weaponNames[value(id)]
+const weaponIcon=id=>'weapon-'+value(id)
+const healingNames={2:'Cerejas',3:'Maçã',4:'Pão',5:'Queijo',6:'Frango',7:'Ensopado',8:'Tônico',9:'Poção',10:'Elixir'}
+const healingName=id=>healingNames[value(id)]
+const healingIcon=id=>'heal-'+value(id)
+function healingVerb(screen,id) {
+  if(screen.classList.contains('classic')) return 'Usar'
+  return value(id)<7?'Comer':value(id)===7?'Tomar':'Beber'
+}
+function healingLabel(screen,id) {
+  return screen.classList.contains('classic')?id:healingName(id)
+}
+function monsterArt(id) {
+  const {family}=monsters[id.at(-1)]
+  const name=monsterName(id).toUpperCase()
+  const power=value(id)
+  const emblem=power>10?
+    '<path d="M38 6h24v14l-12 7-12-7z" fill="currentColor"/>'+
+    '<text x="50" y="19" font-size="13" fill="#fff5d8" font-weight="bold">'+power+'</text>':
+    '<path d="M50 10l2 5 6 2-6 2-2 5-2-5-6-2 6-2z" fill="currentColor"/>'
+  const size=Math.min(12,82/name.length)
+  return '<g class="'+family+'" font-family="Arial,sans-serif">'+
+    '<rect x="4" y="4" width="92" height="132" rx="5" fill="none" stroke="currentColor" stroke-opacity=".42"/>'+
+    '<path d="M24 17H76M24 124H43L50 129L57 124H76" fill="none" stroke="#bd8b48"/>'+emblem+
+    '<circle cx="50" cy="64" r="34" fill="var(--halo)" fill-opacity=".23" stroke="var(--facet)" stroke-dasharray="1 3"/>'+
+    '<use href="#'+family+'-'+power+'" x="15" y="29" width="70" height="70" fill="currentColor"/>'+
+    '<text x="48" y="114" font-size="'+size+'" font-weight="bold" fill="currentColor">'+name+'</text></g>'
+}
+function showBestiary(gallery) {
+  gallery.innerHTML=ranks.map(rank=>Object.keys(monsters).map(suit=>{
+    const id=rank+suit
+    return '<div role="img" aria-label="'+monsterName(id)+', '+rank+' de '+suitName[suit]+', força '+value(id)+'">'+face(id,false)+'</div>'
+  }).join('')).join('')
+}
+function face(id,classic) {
+  const rank=id.slice(0,-1), suit=id.at(-1)
+  const x=classic?10:13
+  const rankX=!classic&&rank==='10'?15:x
+  const portrait=!classic && monsters[suit]
+  const corner='<text x="'+rankX+'" y="'+(portrait?19:20)+'" font-size="'+(rank==='10'?13:17)+'" font-weight="bold">'+rank+'</text><text x="'+x+'" y="'+(portrait?36:37)+'" font-size="16">'+suit+'</text>'
+  const art=classic ? classicArt(rank,suit) : monsters[suit] ? monsterArt(id) : itemArt(id)
+  return '<svg viewBox="0 0 100 140" aria-hidden="true" fill="currentColor" text-anchor="middle" font-family="Georgia,DejaVu Serif,serif">'+
+    art+corner+'<g transform="rotate(180 50 70)">'+corner+'</g></svg>'
+}
+function itemArt(id) {
+  const suit=id.at(-1)
+  const icon = suit==='♦'?weaponIcon(id):healingIcon(id)
+  const name = suit==='♦'?weaponName(id):healingName(id)
+  const twoLines=name.includes(' ')
+  const size=twoLines?' long':name.length>6?' medium':''
+  const caption=name.toUpperCase().replace(' ','<tspan x="50" dy="12">')+(twoLines?'</tspan>':'')
+  return '<rect x="4" y="4" width="92" height="132" rx="5" stroke="currentColor" stroke-opacity=".38" fill="none"/>'+
+    '<path d="M25 20H44L50 14L56 20H75'+(twoLines?'':'M24 119H43L50 125L57 119H76')+'" fill="none" stroke="#bd8b48"/>'+
+    '<g transform="translate(0 '+(twoLines?-7:0)+')"><circle cx="50" cy="67" r="34" fill="#dcac6028" stroke="#be924e" stroke-dasharray="1 3"/>'+
+    '<use href="#'+icon+'" x="16" y="32" width="68" height="68"/>'+
+    '</g><text class="subtitle item'+size+'" y="'+(twoLines?106:111)+'" x="'+(name.length===8?48:50)+'" font-family="Arial" font-weight="bold" font-size="10">'+caption+'</text>'
+}
+// Sons sintetizados localmente. Só criar o contexto após uma escolha explícita.
+const prefs={music:false,effects:false,haptic:false}
+let audio, musicBus, interval
+function enableAudio() {
+  try {
+    audio ??= new AudioContext()
+    if(audio.state==='suspended') audio.resume().catch(audioError)
+    return true
+  } catch { audioError(); return false }
+}
+function audioError() {
+  prefs.music=prefs.effects=false
+  stopMusic()
+  const status=document.querySelector('#collection output')
+  if(status) status.textContent='Áudio indisponível neste navegador.'
+  for(const screen of screens) {
+    const notice=screen.querySelector('.notice')
+    notice.dataset.error='audio'
+    notice.textContent='Áudio indisponível neste navegador.'
+  }
+  updatePrefs()
+}
+function tone(bus,hz,delay,duration,volume,wave='sine') {
+  const osc=audio.createOscillator(), env=audio.createGain(), at=audio.currentTime+delay
+  osc.type=wave
+  osc.frequency.value=hz
+  env.gain.setValueAtTime(0,at)
+  env.gain.linearRampToValueAtTime(volume,at+.018)
+  env.gain.exponentialRampToValueAtTime(.0001,at+duration)
+  osc.connect(env).connect(bus)
+  osc.start(at)
+  osc.stop(at+duration+.02)
+}
+function stopMusic() {
+  clearInterval(interval)
+  musicBus?.disconnect()
+  musicBus=null
+}
+function playMusic() {
+  stopMusic()
+  if(!prefs.music || document.hidden || !enableAudio()) return
+  musicBus=audio.createGain()
+  musicBus.connect(audio.destination)
+  const phrase=[146.83,220,293.66,349.23,130.81,196,329.63,293.66,116.54,174.61,293.66,261.63,110,164.81,277.18,220]
+  let beat=0
+  function play() {
+    if(beat%4===0) tone(musicBus,phrase[beat]/2,0,2.5,.033)
+    tone(musicBus,phrase[beat],0,1.05,.038,'triangle')
+    beat=(beat+1)%phrase.length
+  }
+  play()
+  interval=setInterval(play,530)
+}
+const cues={battle:[147,82,246],execute:[330,494],flee:[440,330,220],defeat:[294,233,196,147],victory:[294,370,440,587]}
+// Cada gesto combina uma textura filtrada e notas com altura variável.
+// O mesmo desenho sonoro serve para a amostra e para a jogada.
+let noiseBuffer, effectBus
+function stopEffect() {
+  if(!effectBus) return
+  const at=audio.currentTime
+  effectBus.gain.setTargetAtTime(0,at,.008)
+  effectBus=null
+}
+function cardSound(bus,id,start=0) {
+  const now=audio.currentTime+start
+  function pulse(wave,delay,length,from,to,volume,attack=.008) {
+    const at=now+delay,end=at+length
+    const env=audio.createGain()
+    env.gain.setValueAtTime(0,at)
+    env.gain.linearRampToValueAtTime(volume,at+attack)
+    env.gain.exponentialRampToValueAtTime(.0001,end)
+    env.connect(bus)
+    let source, pitch
+    if(wave==='noise') {
+      if(!noiseBuffer) {
+        noiseBuffer=audio.createBuffer(1,audio.sampleRate,audio.sampleRate)
+        const data=noiseBuffer.getChannelData(0)
+        for(let i=0;i<data.length;i++) data[i]=2*Math.random()-1
+      }
+      source=audio.createBufferSource()
+      source.buffer=noiseBuffer
+      const filter=audio.createBiquadFilter()
+      filter.type='bandpass'
+      filter.Q.value=1.3
+      pitch=filter.frequency
+      source.connect(filter).connect(env)
+    } else {
+      source=audio.createOscillator()
+      source.type=wave
+      pitch=source.frequency
+      source.connect(env)
+    }
+    pitch.setValueAtTime(from,at)
+    pitch.exponentialRampToValueAtTime(to,end)
+    source.start(at)
+    source.stop(end)
+  }
+  const breath=(...args)=>pulse('noise',...args)
+  const note=(...args)=>pulse('sine',...args)
+  const growl=(...args)=>pulse('triangle',...args)
+  const hit=(t,hz)=>{ note(t,.21,hz,58,.22,.003); breath(t,.12,1750,250,.32,.003) }
+  const ring=(t,hz,len)=>{
+    note(t,len,hz,hz*.99,.105,.004)
+    note(t,len*.72,hz*2.68,hz*2.63,.048,.003)
+    note(t,len*.38,hz*4.1,hz*4,.02,.002)
+  }
+  if(id==='discard') { breath(0,.18,1800,580,.24,.025); return }
+  if(id==='fist') { hit(0,185); return }
+  const n=value(id)
+  if(id.endsWith('♦')) {
+    // Faca, adaga, machado, espada, maça, lança, espada longa, alabarda e martelo.
+    switch(n) {
+      case 2: breath(0,.15,4500,1100,.24,.035); ring(.04,1430,.19); break
+      case 3: for(const t of [0,.095]) { breath(t,.12,3100,900,.22,.02); ring(t+.02,1180-t*2700,.21) } break
+      case 4: breath(0,.21,400,1700,.36,.08); hit(.11,240); growl(.115,.24,350,170,.1); break
+      case 5: breath(0,.25,800,5200,.26,.07); ring(.09,790,.54); break
+      case 6: hit(0,145); ring(.01,327,.34); ring(.09,520,.18); break
+      case 7: breath(0,.24,5000,430,.36,.065); note(.03,.16,1270,330,.058,.04); hit(.14,320); break
+      case 8: breath(0,.34,450,4600,.32,.105); ring(.12,587,.74); ring(.16,880,.54); break
+      case 9: breath(0,.25,700,3300,.3,.06); breath(.12,.25,3400,380,.33,.055); hit(.22,170); ring(.22,415,.47); break
+      case 10: hit(0,125); growl(0,.6,105,52,.14); ring(.012,220,.72); ring(.065,331,.53); break
+    }
+  } else if(id.endsWith('♥')) {
+    if(n<=6) {
+      // Mordidas curtas, da casca crocante à textura mais grave do frango.
+      const bites=[[0,.11],[0,.032,.074,.15],[0,.07,.095],[0,.14],[0,.035,.12,.19]][n-2]
+      bites.forEach((t,i)=>{
+        breath(t,.09,5200-510*n,820,.29,.002)
+        note(t,.1,780-80*n+40*i,145,.1,.003)
+      })
+    } else {
+      // Bolhas e vidro. O elixir termina em um acorde.
+      const bubbles=[[240,320,260],[340,590],[390,520,780],[420,630,840,1260]][n-7]
+      bubbles.forEach((hz,i)=>note(i*.067,.13,hz,hz*2.2,.13,.012))
+      if(n>7) ring(.04,1520-80*n,.34)
+    }
+    const root=[440,494,523,587,659,698,784,880,988][n-2]
+    note(.17,.35,root,root,.08)
+    note(.25,.42,root*1.5,root*1.5,.056)
+    if(n===10) note(.34,.48,root*2,root*2,.042)
+  } else {
+    // Paus e espadas têm gestos próprios em ordem de força, do 2 ao ás.
+    switch(id) {
+      case '2♣': for(const t of [0,.1]) growl(t,.09,1370,2440,.055); break // Rato
+      case '3♣': for(const t of [0,.04,.105,.145]) breath(t,.048,3100,800,.34,.002); break
+      case '4♣': for(const t of [0,.13]) breath(t,.19,390,2600,.42,.042); growl(.08,.14,2120,990,.042); break
+      case '5♣': breath(0,.52,3100,6300,.21,.1); breath(.22,.24,5500,1900,.18,.04); break
+      case '6♣': for(const t of [0,.15]) { growl(t,.19,185,78,.16); breath(t,.19,970,370,.37) } break
+      case '7♣': growl(0,.25,260,535,.12,.07); growl(.16,.52,486,265,.12,.05); break
+      case '8♣': breath(0,.57,890,160,.53,.06); growl(0,.46,150,61,.18,.055); break
+      case '9♣': hit(0,146); hit(.2,125); growl(.19,.36,97,68,.16); break
+      case '10♣': growl(0,.44,106,246,.16,.07); hit(.28,150); break
+      case 'J♣': for(const t of [0,.115]) breath(t,.27,780,230,.46,.03); growl(.1,.43,164,66,.17); hit(.26,113); break
+      case 'Q♣': for(let i=0;i<5;i++) breath(i*.058,.16,4800-i*400,760,.2,.013); note(.16,.43,830,415,.075); break
+      case 'K♣': for(const [i,hz] of [145,228,340].entries()) { growl(i*.085,.42,hz,hz*.48,.11,.04); breath(i*.085,.27,1800,500,.23) } break
+      case 'A♣': breath(0,.74,420,2800,.44,.16); growl(0,.66,176,54,.2,.095); growl(.05,.58,269,94,.1,.065); hit(.34,132); break
+      case '2♠': breath(0,.3,680,3700,.35,.04); for(const t of [0,.07,.16]) breath(t,.06,4500,1200,.21,.002); break
+      case '3♠': for(const t of [0,.07,.18]) { note(t,.08,540,310,.136,.002); breath(t,.08,2500,900,.21,.003) } break
+      case '4♠': note(0,.55,400,889,.1,.12); note(.06,.49,403,900,.06,.08); break
+      case '5♠': growl(0,.51,218,104,.14,.08); growl(.09,.38,211,99,.11,.06); break
+      case '6♠': for(const [i,hz] of [693,825,587].entries()) growl(i*.1,.18,hz,hz*.63,.084); break
+      case '7♠': for(const t of [0,.15,.3]) note(t,.34,840,330,.094-t*.2,.05); break
+      case '8♠': breath(0,.35,190,1200,.48,.06); hit(.15,270); ring(.18,290,.27); break
+      case '9♠': breath(0,.33,3900,620,.29,.1); growl(.11,.26,960,140,.09); growl(.14,.37,480,70,.09); break
+      case '10♠': for(const t of [0,.16,.29]) { hit(t,132-t*105); breath(t,.26,950,320,.25) } break
+      case 'J♠': for(const hz of [123,174,251]) growl(0,.56,hz,hz*.45,.11,.05); breath(.04,.39,2200,480,.35,.045); break
+      case 'Q♠': note(0,.52,580,1540,.094,.135); note(.08,.48,730,1670,.064,.12); breath(0,.49,1700,4100,.16,.11); break
+      case 'K♠': for(const [i,hz] of [622,466,311].entries()) ring(i*.105,hz,.56); break
+      case 'A♠': breath(0,.44,3700,245,.3,.105); ring(.12,196,.8); note(.15,.72,110,49,.17,.045); break
+    }
+  }
+}
+function sound(name,sample=false,{strike,defeat}={}) {
+  if((!sample && !prefs.effects) || !enableAudio()) return
+  stopEffect()
+  effectBus=audio.createGain()
+  effectBus.connect(audio.destination)
+  if(strike) cardSound(effectBus,strike)
+  if(!cues[name]) {
+    cardSound(effectBus,name,strike ? .125 : 0)
+    if(!defeat) return
+    name='defeat'
+  }
+  const stride={battle:.06,execute:.075,flee:.09,defeat:.21,victory:.14}[name]
+  cues[name].forEach((hz,i)=>tone(effectBus,hz,(defeat ? .42 : 0)+i*stride,stride*3+.1,.075,'triangle'))
+}
+function vibrate(pattern) {
+  if(prefs.haptic && !navigator.vibrate?.(pattern)) {
+    prefs.haptic=false
+    for(const screen of screens) screen.querySelector('.sub').textContent='Bloqueada neste ambiente'
+    updatePrefs()
+  }
+}
+function updatePrefs() {
+  for(const screen of screens) {
+    for(const input of targets(screen,'[data-pref]')) input.checked=prefs[input.dataset.pref]
+    if(!navigator.vibrate) {
+      screen.querySelector('[data-pref=haptic]').disabled=true
+      screen.querySelector('.sub').textContent='Indisponível neste navegador'
+    }
+  }
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden) stopEffect()
+  playMusic()
+})
+updatePrefs()
+
+// Partida dos wireframes em planejamento/regras.md. As demais cartas são aleatórias.
+const topo = ['J♠', '2♥', '5♦', 'Q♣', '6♥', '8♦', '4♣']
+let game = partida([...topo, ...embaralhar().filter(id => !topo.includes(id))])
+for (const [acao, carta] of [['beber', '2♥'], ['equipar', '5♦'], ['comArma', 'Q♣'], ['avancar']]) {
+  const resultado = game.jogar({acao, carta, revisao: game.mesa().revisao})
+  if (!resultado.ok) throw new Error(resultado.motivo)
+}
+let state = game.mesa(), pick = 'J♠'
+let storageWarning = ''
+const isComparison = false
+
+// A confirmação dentro da mesa também funciona em visualizadores que bloqueiam confirm().
+const painel = document.querySelector('.reinicio')
+const tabuleiro = document.querySelector('.board')
+function pedirReinicio() {
+  painel.hidden = false
+  tabuleiro.inert = true
+  painel.querySelector('.voltar').focus({preventScroll: true})
+}
+function fecharReinicio() {
+  painel.hidden = true
+  tabuleiro.inert = false
+  tabuleiro.querySelector('.reset').focus({preventScroll: true})
+}
+painel.querySelector('.voltar').onclick = fecharReinicio
+painel.querySelector('.primary').onclick = () => {
+  fecharReinicio()
+  reset()
+}
+painel.onkeydown = event => {
+  if (event.key === 'Escape') {
+    event.stopPropagation()
+    fecharReinicio()
+  }
+}
+const ended = () => state.fase !== 'jogando'
+const canFlee = () => previa(state,{acao:'fugir',revisao:state.revisao}).ok
+const canStrike = id => previa(state,{acao:'comArma',carta:id,revisao:state.revisao}).ok
+function limitLabel(weapon,limit) {
+  if(!weapon) return 'Sem arma'
+  if(limit===1) return 'Esgotada'
+  return limit===null?'Livre':'Até '+limit
+}
+function select(id) {
+  if(ended()) return
+  pick=id
+  draw()
+}
+function togglePick(id) {
+  if(drag || ended() || state.podeAvancar) return
+  if(id!=='flee' && type(id)!=='Monstro') execute(id)
+  else select(pick===id?null:id)
+}
+function preview(id,useWeapon=false) {
+  if(!id || id==='flee' || ended()) return null
+  const kind=type(id)
+  const acao=kind==='Arma'?'equipar':
+    kind==='Cura'?(state.pocaoUsada?'descartar':'beber'):useWeapon?'comArma':'semArma'
+  const command={acao,revisao:state.revisao,carta:id}
+  const {ok,efeito}=previa(state,command)
+  if(!ok) return null
+  return {command,kind,damage:efeito.dano,heal:efeito.cura,life:efeito.vida,
+    bonus:efeito.bonus,gain:kind==='Monstro' && efeito.vida>0 ? value(id):0}
+}
+function play(command) {
+  if(drag || !game.jogar(command).ok) return false
+  state=game.mesa()
+  pick=null
+  draw()
+  return true
+}
+function changeRoom() {
+  if(!state.podeAvancar && pick!=='flee') return
+  const acao=state.podeAvancar?'avancar':'fugir'
+  if(!play({acao,revisao:state.revisao})) return
+  if(acao==='fugir') sound('flee')
+  vibrate(18)
+}
+function execute(played,armed=false) {
+  const result=preview(played,armed)
+  if(!result || !play(result.command)) return
+  const discarded=result.command.acao==='descartar'
+  if(state.fase==='vitoria') sound('victory')
+  else if(result.kind==='Monstro') sound(played,false,{strike:armed?state.arma:'fist',defeat:!state.vida})
+  else sound(discarded?'discard':played)
+  vibrate(result.damage ? [35,35,30] : 18)
+  if(ended() || state.podeAvancar) return
+  for(const screen of screens) {
+    const outcome=screen.querySelector('.outcome')
+    let title,detail
+    if(result.gain) {
+      if(armed) screen.querySelector('.corner:last-child').classList.add('landed')
+      title=played+(armed?' na pilha':' derrotado')
+      detail=result.damage+' de dano · +'+result.gain+' pts'
+    } else if(result.kind==='Cura') {
+      const effect=discarded?'Sem cura':result.heal?'+'+result.heal+' de vida':'Vida cheia'
+      title=healingLabel(screen,played)+' · '+effect
+      detail='Vida '+state.vida+'/20'
+    } else {
+      title=weaponName(played)+' · '+played
+      detail='Proteção '+value(played)+' · Sem limite'
+    }
+    outcome.innerHTML='<div class="'+(result.heal?'healing':'')+'"><b>'+title+'</b><span>'+detail+'</span></div>'
+  }
+}
+function reset() {
+  game=partida()
+  state=game.mesa()
+  storageWarning=''
+  select(null)
+}
+function moveHistory(screen,redo) {
+  if(drag || !(redo ? game.refazer() : game.desfazer())) return
+  state=game.mesa()
+  pick=null
+  draw()
+  if(ended()) return
+  if(!state.podeAvancar) {
+    const message=redo?'Ação refeita':'Ação desfeita'
+    for(const view of screens) {
+      view.querySelector('.outcome').innerHTML='<div><b>'+message+'</b><span>Sala '+state.numero+' · Vida '+state.vida+'/20</span></div>'
+    }
+  }
+  const button=screen.querySelector(redo?'.buttons .redo':'.buttons .undo')
+  const next=button.disabled?screen.querySelector(redo?'.buttons .undo':'.buttons .redo'):button
+  next.focus({preventScroll:true})
+}
+function icon(name,style='icon') {
+  return '<svg class="'+style+'" aria-hidden="true"><use href="#'+name+'"/></svg>'
+}
+function suitTip(name,suits,action) {
+  return '<span class="suit-tip"><svg role="img" aria-label="'+suits+'"><use href="#'+name+'"/></svg>'+action+'</span>'
+}
+function combatChoice(button,attack,withWeapon) {
+  const weapon=withWeapon && state.arma
+  const art=weapon?icon(weaponIcon(weapon)):withWeapon?'':icon('fist')
+  if(!attack) {
+    const limit=limitLabel(state.arma,state.limite)
+    button.title=weapon?weaponName(weapon)+' · '+limit:limit
+    button.innerHTML=art+'<span class="cost blocked-cost">'+icon('lock')+(weapon?'':limit)+'</span>'
+  } else {
+    const fatal=attack.life===0
+    const name=weapon?weaponName(weapon).toLowerCase():'mão vazia'
+    const cost=attack.damage?'−'+attack.damage:'0'
+    const style=fatal?' fatal':attack.damage?'':' safe'
+    button.title='Atacar com '+name+' · '+attack.damage+' de dano'+(fatal?' · Golpe fatal':'')
+    button.innerHTML=art+'<span class="cost'+style+'">'+cost+icon(fatal?'skull':'heart')+'</span>'
+  }
+  button.setAttribute('aria-label',button.title)
+}
+// Um arraste pode atualizar a prévia sem alterar a seleção.
+function displayPlan(screen,id=pick,useWeapon=null) {
+  const el=s=>screen.querySelector(s)
+  const plan=preview(id,useWeapon)
+  const monster=plan?.kind==='Monstro'
+  const armedAttack=monster && preview(id,true)
+  const dragging=Boolean(drag?.ghost)
+  const weapon=el('.armed'), bare=el('.unarmed')
+  const label=(top,bottom)=>'<b>'+top+'</b><span>'+bottom+'</span>'
+  weapon.disabled=!armedAttack
+  el('.attack').disabled=weapon.disabled || dragging
+  bare.hidden=!monster
+  bare.disabled=!monster
+  if(!monster) {
+    weapon.removeAttribute('aria-label')
+    weapon.removeAttribute('title')
+  }
+  el('.buttons .undo').disabled=dragging || !game.podeDesfazer
+  el('.redo').disabled=dragging || !game.podeRefazer
+  el('.go').disabled=dragging || (!state.podeAvancar && id!=='flee')
+  el('.go').innerHTML=state.podeAvancar?icon('passage')+'Abrir próxima sala':
+    id==='flee'?icon('check')+'Confirmar fuga':
+    state.final?icon('cup')+'Última sala':icon('lock')+'Próxima sala'
+  let effect, after=''
+  const danger=plan?.life===0
+  if(ended()) {
+    weapon.innerHTML=state.vida?icon('cup','status-icon')+'Vitória':icon('skull','status-icon')+'Derrota'
+    effect=label(state.progresso.forca+' pts',state.progresso.abates+' abates')
+    after=label('Vida '+state.vida,'Sala '+state.numero)
+  } else if(state.podeAvancar) {
+    weapon.innerHTML=icon('done','status-icon complete')+'Sala concluída'
+    effect=label(state.sala.find(Boolean)+' segue para a próxima sala','Ao avançar, não dá para voltar.')
+  } else if(id==='flee') {
+    weapon.innerHTML=icon('leave','status-icon')+'Fugir desta sala?'
+    effect=label(state.sala.join(' · '),'Ao fugir, não dá para voltar.')
+  } else if(!plan) {
+    weapon.innerHTML=icon('deck','status-icon')+'Toque ou arraste uma carta'
+    if(storageWarning) effect=label('Jogo sem salvar','Confira as configurações.')
+    else if(state.final) effect=state.restantes===1?'Resolva a última carta.':'Resolva as duas cartas.'
+    else if(state.fugiu && !state.resolvidas) effect=label('Fuga concluída','Enfrente esta sala.')
+    else {
+      effect=suitTip('red-suits','Copas e ouros','Uso imediato')
+      after=suitTip('black-suits','Paus e espadas','Combate')
+    }
+  } else {
+    const life='Vida '+state.vida+' → '+plan.life
+    if(monster) {
+      const foe=screen.classList.contains('classic')?id:monsterName(id)
+      combatChoice(weapon,armedAttack,true)
+      combatChoice(bare,preview(id,false),false)
+      if(useWeapon===null) {
+        let hint='Escolha como atacar'
+        if(!armedAttack) hint=state.arma?'Arma · '+limitLabel(state.arma,state.limite):'Sem arma equipada'
+        if(danger) hint=armedAttack?.life===0?'Os dois ataques são fatais':'Mão vazia é fatal'
+        effect=label(foe+' · Força '+value(id),hint)
+      } else {
+        effect=label(foe+' · '+(plan.life?plan.damage+' de dano':'Derrota'),life)
+        after='Solte para<br>atacar'
+      }
+    } else if(plan.kind==='Cura') {
+      const item=healingLabel(screen,id)
+      const action=state.pocaoUsada?'Descartar '+id+' sem cura':healingVerb(screen,id)+' '+item.toLowerCase()
+      weapon.innerHTML=icon(healingIcon(id))+action
+      effect=label(plan.heal?'Cura +'+plan.heal:state.pocaoUsada?'Sem cura':'Vida cheia',life)
+      after=plan.bonus?label('Bônus','+'+plan.bonus+' pts'):label('Cura',state.pocaoUsada?'Já usada':'Uma por sala')
+    } else {
+      weapon.innerHTML=icon(weaponIcon(id))+'Equipar '+weaponName(id)+' · '+id
+      effect=state.arma?label(state.arma+' → '+id,'Descarta a pilha'):label('Proteção '+value(id),'Primeira arma')
+      after=label('Nova arma','Sem limite')
+    }
+  }
+  el('.outcome').innerHTML='<div class="'+(danger?'danger':'')+'">'+effect+'</div><div class="after">'+after+'</div>'
+}
+function drawGear(gear,weapon,pile,classic) {
+  const el=s=>gear.querySelector(s)
+  const name=weapon?weaponName(weapon):'Sem arma'
+  el('.stack').replaceChildren()
+  el('.limit').textContent=weapon?limitLabel(weapon,state.limite):'—'
+  el('.equipped-card').classList.toggle('empty',!weapon)
+  if(!weapon) {
+    el('.equip').setAttribute('aria-label','Espaço para equipar uma arma')
+    el('.attack').title='Equipe uma arma para atacar'
+    el('.attack').setAttribute('aria-label',el('.attack').title)
+    el('.equipped-card').title='Solte uma carta de ouros aqui'
+    el('.equipped-card').innerHTML=icon('strike')
+    return
+  }
+  el('.equip').setAttribute('aria-label',name+', '+value(weapon)+' de ouros')
+  el('.equipped-card').title=name+' · '+weapon
+  el('.attack').title='Atacar com '+name.toLowerCase()+' · '+weapon
+  el('.attack').setAttribute('aria-label',el('.attack').title)
+  const art=classic ? '<g transform="translate(18 45) scale(.64)">'+classicArt(weapon.slice(0,-1),'♦')+'</g>' :
+    '<use href="#'+weaponIcon(weapon)+'" x="7" y="45" width="86" height="86"/>'
+  el('.equipped-card').innerHTML='<svg viewBox="0 0 100 140" aria-hidden="true" fill="currentColor" text-anchor="middle">'+
+    '<text x="50" y="40" font-size="42" font-family="Georgia,serif" font-weight="bold">'+weapon+'</text>'+art+'</svg>'
+  const stack=el('.stack')
+  stack.innerHTML=pile.map(id=>{
+    const suit=id.at(-1)
+    const name=monsterName(id)+', '+id.slice(0,-1)+' de '+suitName[suit]
+    return '<span role="listitem" class="corner" aria-label="'+name+'">'+id.slice(0,-1)+'<i>'+suit+'</i></span>'
+  }).join('')
+  stack.scrollLeft=stack.scrollWidth
+}
+function draw() {
+  for(const screen of screens) {
+    const el=s=>screen.querySelector(s)
+    const classic=screen.classList.contains('classic')
+    targets(screen,'[data-theme]').forEach(b=>b.setAttribute('aria-pressed',classic===(b.dataset.theme==='classic')))
+    targets(screen,'[data-bg]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.bg===(screen.dataset.felt||'teal')))
+    el('.life').textContent=state.vida+'/20'
+    el('.life').setAttribute('aria-label',state.vida+' de 20 de vida')
+    el('.meter i').style.width=state.vida*5+'%'
+    el('.points').textContent=state.progresso.forca+' pts'
+    el('.kills').textContent=state.progresso.abates+'/26 abates'
+    el('.left').textContent=state.monte
+    el('.heal').textContent=state.pocaoUsada?'Usada':'Livre'
+    el('h2').textContent='Sala '+state.numero
+    const n=state.restantes
+    el('.heading p').textContent=ended()?'Fim de jogo':state.final?'Última sala':
+      state.podeAvancar?'3 escolhas feitas':'Escolha '+n+(n===1?' carta':' cartas')
+    el('.steps').hidden=state.final
+    el('.save-status').hidden=!storageWarning
+    el('.save-status').textContent=storageWarning
+    targets(screen,'.steps i').forEach((step,i)=>step.classList.toggle('spent',i>=n))
+    const end=el('.end')
+    if(ended() && end.hidden) {
+      const focusResult=!isComparison || screen.contains(document.activeElement)
+      el('.end .seal').innerHTML='<use href="#'+(state.vida?'cup':'skull')+'"/>'
+      el('.end h2').textContent=state.vida?'Vitória':'Derrota'
+      const {bonus,penalidade,pontos}=state.placar
+      el('.end p').textContent=state.vida
+        ? 'Masmorra superada! '+state.vida+' de vida'+(bonus?' + '+bonus+' de bônus pela última cura.':'.')
+        : 'Vida esgotada. Os monstros restantes somam '+penalidade+' de força.'
+      targets(end,'.totals b').forEach((b,i)=>b.textContent=[pontos,state.progresso.abates,state.numero][i])
+      el('.settings').hidden=el('.rules').hidden=true
+      end.hidden=false
+      el('.board').inert=true
+      if(focusResult) el('.end .undo').focus({preventScroll:true})
+    } else if(!ended() && !end.hidden) {
+      end.hidden=true
+      el('.board').inert=false
+    }
+    const escape=el('.escape')
+    escape.disabled=!canFlee()
+    escape.title=ajuda(state).fuga.descricao
+    escape.setAttribute('aria-pressed',pick==='flee')
+    drawGear(screen,state.arma,state.pilha,classic)
+    targets(screen,'.slot').forEach((slot,index)=>{
+      const id=state.sala[index]
+      if(!id) { slot.replaceChildren(); return }
+      let card=slot.firstElementChild
+      if(card?.dataset.id!==id) {
+        card=document.createElement('button')
+        card.dataset.id=id
+        card.className='card'+(type(id)==='Monstro'?'':' red')
+        slot.replaceChildren(card)
+        bindCard(card,screen,id)
+      }
+      if(card.dataset.classic!==String(classic)) {
+        card.innerHTML=face(id,classic)
+        card.dataset.classic=classic
+      }
+      const kind=type(id)
+      const description=kind==='Monstro'?monsterName(id)+', força '+value(id):
+        kind==='Arma'?'Equipar '+weaponName(id):state.pocaoUsada?'Descartar sem cura':healingName(id)+', cura '+value(id)
+      const action=state.podeAvancar?'Segue para a próxima sala':description
+      card.setAttribute('aria-label',id.slice(0,-1)+' de '+suitName[id.at(-1)]+', '+action)
+      if(kind==='Monstro') card.setAttribute('aria-pressed',id===pick)
+      card.disabled=ended() || state.podeAvancar
+    })
+    displayPlan(screen)
+  }
+}
+// A ordem é comum às três vistas. Mover uma carta nunca gasta uma escolha.
+function reorder(screen,id,to) {
+  const from=state.sala.indexOf(id)
+  if(ended() || state.podeAvancar || from<0 || to===from || to<0 || to>=state.sala.length) return
+  if(state.sala[to]===null) {
+    state.sala[from]=null
+    state.sala[to]=id
+  } else {
+    state.sala.splice(from,1)
+    state.sala.splice(to,0,id)
+  }
+  game.organizar(state.sala)
+  draw()
+  targets(screen,'.slot')[to].firstElementChild.focus({preventScroll:true})
+}
+
+function destination(screen,event) {
+  const hit=document.elementFromPoint(event.clientX,event.clientY)
+  return screen.contains(hit) ? hit.closest('.slot,.equip,.pile,.method,.drag-healing .health') : null
+}
+function healingPreview(screen,id,target) {
+  const {heal,life}=preview(id)
+  target.style.setProperty('--healing',heal*5+'%')
+  target.classList.toggle('empty-heal',!heal)
+  target.querySelector('.life').textContent=state.vida+'→'+life
+  const message=state.pocaoUsada?'Cura já usada':heal?'Cura +'+heal:'Vida cheia'
+  const detail=state.pocaoUsada?'Solte para descartar sem cura':heal?
+    'Solte para '+healingVerb(screen,id).toLowerCase()+' · Vida '+state.vida+' → '+life:'Solte para usar sem cura'
+  screen.querySelector('.outcome').innerHTML='<div class="'+(heal?'healing':'')+'"><b>'+message+'</b><span>'+detail+'</span></div>'
+}
+function blockedReason(id,target) {
+  if(type(id)==='Arma' && target.classList.contains('pile')) return 'Solte na arma à esquerda'
+  if(type(id)==='Cura') return 'Solte na barra de vida'
+  if(type(id)==='Monstro' && !canStrike(id)) return state.arma?'Força '+value(id)+' · '+limitLabel(state.arma,state.limite):'Equipe uma arma primeiro'
+  return ''
+}
+function weaponPreview(screen,id,target) {
+  const reason=blockedReason(id,target)
+  const plan=preview(id,true)
+  const message=reason || (plan.kind==='Arma'?(state.arma?'Trocar '+state.arma+' por '+id:'Equipar '+id):
+    id+' · '+plan.damage+' de dano')
+  const detail=reason?'Jogada bloqueada':plan.kind==='Arma'?(state.arma?'Solte para trocar e descartar a pilha':'Solte para equipar'):
+    plan.life?'Solte para atacar · Vida '+state.vida+' → '+plan.life:'Soltar causa derrota'
+  screen.querySelector('.outcome').innerHTML='<div class="'+(reason||plan.life===0?'danger':'')+
+    '"><b>'+message+'</b><span>'+detail+'</span></div>'
+}
+function drop(screen,id,target) {
+  if(!target || ended() || state.podeAvancar || !state.sala.includes(id)) return
+  if(target.classList.contains('slot')) {
+    reorder(screen,id,targets(screen,'.slot').indexOf(target))
+  } else if(target.classList.contains('health')) {
+    if(type(id)==='Cura') execute(id)
+  } else if(target.matches('.equip,.pile')) {
+    // Nunca converter um ataque bloqueado em luta sem arma.
+    if(blockedReason(id,target)) { weaponPreview(screen,id,target); return }
+    execute(id,true)
+  } else if(target.matches('.armed') && type(id)==='Monstro' && !canStrike(id)) {
+    weaponPreview(screen,id,target)
+  } else if(target.matches('.method')) {
+    execute(id,target.matches('.armed'))
+  }
+}
+
+let drag=null
+function clearTarget() {
+  if(!drag.target) return
+  drag.target.classList.remove('target','blocked','empty-heal')
+  if(drag.target.classList.contains('health')) {
+    drag.target.style.removeProperty('--healing')
+    drag.target.querySelector('.life').textContent=state.vida+'/20'
+    drag.ghost.classList.remove('over-life')
+  }
+  drag.ghost.classList.remove('over-method')
+  displayPlan(drag.screen,drag.id,null)
+  drag.target=null
+}
+function cancelDrag() {
+  if(!drag) return
+  clearTarget()
+  if(drag.ghost) {
+    drag.ghost.remove()
+    drag.ghost=null
+    displayPlan(drag.screen)
+  }
+  drag.card.classList.remove('dragging')
+  drag.screen.classList.remove('drag-monster','drag-weapon','drag-healing')
+  drag=null
+}
+window.addEventListener('blur',cancelDrag)
+function bindCard(card,screen,id) {
+  let suppress=false
+  card.onclick=e=>{ if(!suppress || e.detail===0) togglePick(id) }
+  card.onkeydown=e=>{
+    if(!e.altKey || drag) return
+    const columns=getComputedStyle(screen.querySelector('.hand')).gridTemplateColumns.split(' ').length
+    const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-columns,ArrowDown:columns}[e.key]
+    if(!step) return
+    e.preventDefault()
+    reorder(screen,id,state.sala.indexOf(id)+step)
+  }
+  card.onpointerdown=e=>{
+    if(e.button!==0 || !e.isPrimary || drag || ended() || state.podeAvancar) return
+    suppress=false
+    drag={card,screen,id,x:e.clientX,y:e.clientY,pointer:e.pointerId}
+    card.setPointerCapture(e.pointerId)
+  }
+  card.onpointermove=e=>{
+    if(drag?.card!==card || drag.pointer!==e.pointerId) return
+    if(!drag.ghost) {
+      if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<7) return
+      suppress=true
+      drag.ghost=document.createElement('div')
+      drag.ghost.className='ghost'
+      drag.ghost.innerHTML=card.innerHTML
+      drag.ghost.style.color=getComputedStyle(card).color
+      document.body.append(drag.ghost)
+      card.classList.add('dragging')
+      displayPlan(screen,id,null)
+      screen.classList.add({'Cura':'drag-healing','Arma':'drag-weapon','Monstro':'drag-monster'}[type(id)])
+    }
+    drag.ghost.style.left=e.clientX+'px'
+    drag.ghost.style.top=e.clientY+'px'
+    const target=destination(screen,e)
+    if(target===drag.target) return
+    clearTarget()
+    if(!target || target===card.parentElement) return
+    drag.target=target
+    target.classList.add('target')
+    if(target.classList.contains('health')) {
+      drag.ghost.classList.add('over-life')
+      healingPreview(screen,id,target)
+    } else if(target.matches('.method')) {
+      drag.ghost.classList.add('over-method')
+      const withWeapon=target.matches('.armed')
+      if(withWeapon && type(id)==='Monstro' && target.disabled) {
+        target.classList.add('blocked')
+        weaponPreview(screen,id,target)
+      } else {
+        displayPlan(screen,id,withWeapon)
+        if(type(id)!=='Monstro') screen.querySelector('.after').innerHTML='Solte para<br>usar'
+      }
+    } else if(target.matches('.equip,.pile')) {
+      target.classList.toggle('blocked',Boolean(blockedReason(id,target)))
+      weaponPreview(screen,id,target)
+    }
+  }
+  card.onlostpointercapture=card.onpointercancel=card.onpointerup=e=>{
+    if(drag?.card!==card || drag.pointer!==e.pointerId) return
+    const released=e.type==='pointerup'
+    const target=released && drag.ghost && destination(screen,e)
+    const tap=released && !drag.ghost && e.pointerType==='touch'
+    cancelDrag()
+    if(tap) {
+      // Resolver o toque aqui, sem depender de um clique sintetizado após o arraste.
+      suppress=true
+      togglePick(id)
+    } else if(target) drop(screen,id,target)
+  }
+}
+for(const screen of screens) {
+  const el=s=>screen.querySelector(s)
+  for(const b of targets(screen,'[data-theme]')) {
+    b.onclick=()=>{
+      screen.classList.toggle('classic',b.dataset.theme==='classic')
+      draw()
+    }
+  }
+  for(const button of targets(screen,'[data-bg]')) {
+    button.onclick=()=>{
+      screen.dataset.felt=button.dataset.bg
+      draw()
+    }
+  }
+  for(const input of targets(screen,'[data-pref]')) {
+    input.onchange=()=>{
+      const name=input.dataset.pref
+      prefs[name]=input.checked
+      if(name==='music') playMusic()
+      if(name==='effects') {
+        if(input.checked) sound('execute')
+        else stopEffect()
+      }
+      if(name==='haptic' && input.checked) vibrate(20)
+      updatePrefs()
+    }
+  }
+  el('.listen').onclick=()=>sound(el('.sounds select').value,true)
+  function dialog(kind,open) {
+    const panel=el('.'+kind)
+    panel.hidden=!open
+    el('.board').inert=open || ended()
+    const caller=el(kind==='rules'?'.help':'.open-settings')
+    const next=open ? panel.querySelector('button') : caller
+    next.focus({preventScroll:true})
+    if(open) {
+      panel.scrollTop=0
+      if(kind==='rules') el('.manual').scrollTop=0
+    }
+  }
+  for(const cell of targets(screen,'[data-face]')) {
+    cell.innerHTML=face(cell.dataset.face,false)
+    if(type(cell.dataset.face)==='Monstro') cell.firstChild.classList.add('foe')
+  }
+  for(const b of targets(screen,'[data-theme]')) b.insertAdjacentHTML('afterbegin',face('5♦',b.dataset.theme==='classic'))
+  const book=el('.rules .bestiary')
+  book.parentElement.ontoggle=()=>{
+    if(book.parentElement.open && !book.childElementCount) showBestiary(book)
+  }
+  el('.help').onclick=()=>{
+    const info=ajuda(state,pick)
+    const tips=el('.tips')
+    tips.replaceChildren()
+    const messages=[info.orientacao, ...info.opcoes.map(o=>o.rotulo+' · '+o.descricao), ...info.dicas]
+    if(!state.podeAvancar) messages.push(info.fuga.descricao)
+    for(const message of messages) {
+      const p=document.createElement('p')
+      p.textContent=message
+      tips.append(p)
+    }
+    dialog('rules',true)
+  }
+  for(const b of targets(screen,'.rules button')) b.onclick=()=>dialog('rules',false)
+  el('.end .primary').onclick=()=>{
+    reset()
+    el('.card').focus({preventScroll:true})
+  }
+  el('.open-settings').onclick=()=>dialog('settings',true)
+  el('.settings .close').onclick=()=>dialog('settings',false)
+  for(const panel of targets(screen,'.rules,.settings')) {
+    panel.onclick=e=>{
+      if(e.target===panel) dialog(panel.classList.contains('rules')?'rules':'settings',false)
+    }
+  }
+  el('.reset').onclick=pedirReinicio
+  for(const button of targets(screen,'.undo')) button.onclick=()=>moveHistory(screen,false)
+  el('.redo').onclick=()=>moveHistory(screen,true)
+  el('.escape').onclick=()=>togglePick('flee')
+  el('.armed').onclick=el('.attack').onclick=()=>execute(pick,true)
+  el('.unarmed').onclick=()=>execute(pick)
+  el('.go').onclick=changeRoom
+  screen.onkeydown=e=>{
+    if(e.key==='Escape') {
+      if(drag) { cancelDrag(); return }
+      if(!el('.rules').hidden) dialog('rules',false)
+      else if(!el('.settings').hidden) dialog('settings',false)
+      else if(el('.end').hidden) select(null)
+    }
+  }
+}
+// A lista nas configurações e a galeria usam as mesmas cartas e amostras.
+const samples=[
+  ['♦','Armas',weaponName],['♥','Cura',healingName],
+  ['♣','Feras',monsterName],['♠','Sombras',monsterName]
+].map(([suit,label,name])=>({
+  suit,label,cards:(monsters[suit]?ranks:ranks.slice(0,9)).map(rank=>({id:rank+suit,name:name(rank+suit)}))
+}))
+for(const select of document.querySelectorAll('.sounds select')) {
+  for(const {suit,label,cards} of samples) {
+    const group=document.createElement('optgroup')
+    group.label=suit+' '+label
+    for(const {id,name} of cards) group.append(new Option(id+' · '+name,id))
+    select.append(group)
+  }
+}
+for(const gallery of document.querySelectorAll('.items')) {
+  const healing=gallery.classList.contains('provisions')
+  const suit=healing?'♥':'♦'
+  gallery.innerHTML=Object.entries(healing?healingNames:weaponNames).map(([rank,name])=>
+    '<div role="img" aria-label="'+name+', '+rank+' de '+suitName[suit]+'">'+face(rank+suit,false)+'</div>').join('')
+}
+draw()
+
+
+  // Esc pertence ao editor enquanto os blocos estão em movimento.
+  const teclaDoJogo = tela.onkeydown
+  tela.onkeydown = evento => {
+    if (!editor.classList.contains('editing')) teclaDoJogo(evento)
+  }
+})()
+</script>
+</div>
+    <div id="pe-restore" class="pe-bar" hidden></div>
+    <div id="pe-help" aria-live="polite"></div>
+    <textarea id="pe-text" aria-label="Layout para copiar" readonly hidden></textarea>
+  </main>
+  <script type="application/json" id="pe-options">{"editing": false, "layout": null}</script>
+  <script>(() => {
+  "use strict";
+
+  const element = id => document.getElementById(id);
+  const editor = element("pe");
+  const options = JSON.parse(element("pe-options").textContent);
+  const variants = element("pe-variants");
+  const undo = element("pe-undo");
+  const copy = element("pe-copy");
+  const mode = element("pe-mode");
+  const help = element("pe-help");
+  const text = element("pe-text");
+  const restore = element("pe-restore");
+  const target = document.createElement("div");
+  target.className = "pe-target";
+  target.hidden = true;
+
+  let screen;
+  let editing = options.editing;
+  let press;
+  let gesture;
+
+  const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
+  const numbers = value => value.trim().split(/\s+/).map(Number);
+  const positive = value => Number.isInteger(value) && value > 0;
+
+  // Coordinates start at 1, like CSS Grid. Hidden items have a null rectangle.
+  function intersects([x, y, w, h], [left, top, width, height]) {
+    return x < left + width && left < x + w && y < top + height && top < y + h;
+  }
+
+  function bottom(layout) {
+    return Math.max(0, ...Object.values(layout).filter(Boolean).map(([, y, , h]) => y + h - 1));
+  }
+
+  function place(node, [x, y, width, height]) {
+    node.style.gridColumn = x + " / span " + width;
+    node.style.gridRow = y + " / span " + height;
+  }
+
+  function vacant(layout, rect) {
+    return !Object.values(layout).some(other => other && intersects(other, rect));
+  }
+
+  function nearestSlot(layout, preferred) {
+    if (vacant(layout, preferred)) return preferred;
+    const [left, top, width, height] = preferred;
+    let best;
+    let distance = Infinity;
+    const lastRow = bottom(layout) + 1;
+    for (let y = 1; y <= lastRow; y++) {
+      for (let x = 1; x <= screen.columns - width + 1; x++) {
+        const score = Math.abs(x - left) + Math.abs(y - top);
+        const rect = [x, y, width, height];
+        if (score < distance && vacant(layout, rect)) {
+          best = rect;
+          distance = score;
+        }
+      }
+    }
+    return best;
+  }
+
+  function rearrange(id, rect) {
+    const old = screen.layout[id];
+    const next = { ...screen.layout, [id]: rect };
+    const displaced = Object.entries(next).filter(([key, box]) =>
+      key !== id && box && intersects(rect, box)
+    );
+    for (const [key] of displaced) next[key] = null;
+    for (const [key, box] of displaced) {
+      const canSwap = box[2] === old[2] && box[3] === old[3] && vacant(next, old);
+      next[key] = canSwap ? old : nearestSlot(next, box);
+    }
+    return next;
+  }
+
+  function changeRect(item, resizing, dx, dy) {
+    const [x, y, width, height] = screen.layout[item.id];
+    if (resizing) {
+      const w = clamp(width + dx, item.min[0], screen.columns - x + 1);
+      const h = Math.max(item.min[1], height + dy);
+      return [x, y, w, h];
+    }
+    const left = clamp(x + dx, 1, screen.columns - width + 1);
+    const top = clamp(y + dy, 1, bottom(screen.layout) + 1);
+    return [left, top, width, height];
+  }
+
+  function button(label, className) {
+    const control = document.createElement("button");
+    control.type = "button";
+    control.className = "pe-tool " + className;
+    control.setAttribute("aria-label", label);
+    return control;
+  }
+
+  function wrap(node) {
+    const id = node.dataset.item;
+    const name = node.getAttribute("aria-label") || id;
+    const initial = numbers(node.dataset.rect || "");
+    const min = node.hasAttribute("data-min") ? numbers(node.dataset.min) : null;
+    if (!id || initial.length !== 4 || !initial.every(positive) ||
+        (min && (min.length !== 2 || !min.every(positive) || min[0] > initial[2] || min[1] > initial[3]))) {
+      throw new Error("Confira as dimensões de " + name + ".");
+    }
+
+    const frame = document.createElement("div");
+    frame.className = "pe-frame";
+    const content = document.createElement("div");
+    content.className = "pe-content";
+    const move = button("Mover " + name, "pe-move");
+    const remove = button("Remover " + name, "pe-corner pe-remove");
+    const resize = min && button("Redimensionar " + name, "pe-corner pe-resize");
+    node.replaceWith(frame);
+    content.append(node);
+    frame.append(content, move, remove);
+    if (resize) frame.append(resize);
+    const item = { id, name, initial, min, frame, content };
+    remove.onclick = () => hideItem(id);
+    frame.addEventListener("pointerdown", event => {
+      if (!event.isPrimary || event.button !== 0 || gesture) return;
+      if (!editing) {
+        waitForHold(event, item);
+      } else if (event.target === move || event.target === resize) {
+        event.preventDefault();
+        begin(event, item, event.target === resize);
+      }
+    });
+    frame.addEventListener("keydown", event => {
+      if (!editing || gesture || (event.target !== move && event.target !== resize)) return;
+      if (event.key === "Delete") return hideItem(id);
+      const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+      if (!Object.hasOwn(arrows, event.key)) return;
+      event.preventDefault();
+      const rect = changeRect(item, event.target === resize, ...arrows[event.key]);
+      commit(rearrange(id, rect));
+    });
+    return item;
+  }
+
+  function validate(view, layout) {
+    if (Object.keys(layout).length !== view.items.length) {
+      throw new Error("Os blocos do layout e da tela precisam ter os mesmos identificadores.");
+    }
+    const occupied = [];
+    for (const { id, name, initial, min } of view.items) {
+      const rect = layout[id];
+      if (rect === null) continue;
+      const valid = Array.isArray(rect) && rect.length === 4 && rect.every(positive) &&
+        rect[0] + rect[2] - 1 <= view.columns && rect[1] <= 1000 && rect[3] <= 1000;
+      if (!valid || (min ? rect[2] < min[0] || rect[3] < min[1]
+                          : rect[2] !== initial[2] || rect[3] !== initial[3])) {
+        throw new Error("Confira a posição e o tamanho de " + name + ".");
+      }
+      if (occupied.some(other => intersects(other, rect))) {
+        throw new Error("Há uma sobreposição em " + name + ".");
+      }
+      occupied.push(rect);
+    }
+  }
+
+  function readView(root) {
+    const id = root.dataset.preview;
+    const title = root.getAttribute("aria-label") || id;
+    const columns = Number(root.dataset.cols || 4);
+    const row = Number(root.dataset.row || 84);
+    if (!id || !positive(columns) || !positive(row)) throw new Error("Confira os dados da grade.");
+    const items = Array.from(root.querySelectorAll(":scope > [data-item]"), wrap);
+    if (!items.length) throw new Error("A tela precisa de blocos editáveis.");
+    const layout = Object.fromEntries(items.map(item => [item.id, item.initial]));
+    const view = { root, id, title, columns, row, items, layout, history: [] };
+    validate(view, layout);
+    root.style.setProperty("--pe-cols", columns);
+    root.style.setProperty("--pe-row", row + "px");
+    return view;
+  }
+
+  function paint(layout) {
+    for (const item of screen.items) {
+      const rect = layout[item.id];
+      item.frame.hidden = !rect;
+      if (rect) place(item.frame, rect);
+    }
+    const rows = Math.max(1, bottom(layout) + Number(editing));
+    screen.root.style.gridTemplateRows = "repeat(" + rows + ", var(--pe-row))";
+  }
+
+  function render() {
+    editor.classList.toggle("editing", editing);
+    undo.hidden = !editing;
+    undo.disabled = !screen.history.length;
+    copy.hidden = editing;
+    text.hidden = true;
+    mode.textContent = editing ? "Concluir" : "Editar";
+    help.textContent = editing ? "Arraste para mover." : "";
+    if (editing && screen.items.some(item => item.min && screen.layout[item.id])) {
+      help.textContent += " Puxe ↘ para ajustar o tamanho.";
+    }
+    restore.replaceChildren();
+    for (const item of screen.items) {
+      item.content.inert = editing;
+      if (!editing || screen.layout[item.id]) continue;
+      const control = document.createElement("button");
+      control.type = "button";
+      control.textContent = "+ " + item.name;
+      control.setAttribute("aria-label", "Repor " + item.name);
+      control.onclick = () => {
+        const previous = screen.history.findLast(layout => layout[item.id]);
+        const slot = nearestSlot(screen.layout, previous?.[item.id] || item.initial);
+        commit({ ...screen.layout, [item.id]: slot });
+      };
+      restore.append(control);
+    }
+    restore.hidden = !restore.childElementCount;
+    if (!Object.values(screen.layout).some(Boolean)) {
+      help.textContent = editing
+        ? "Toque em um item para colocá-lo de volta."
+        : "A tela está vazia. Toque em Editar para repor os itens.";
+    }
+    paint(screen.layout);
+  }
+
+  function commit(layout) {
+    if (JSON.stringify(layout) === JSON.stringify(screen.layout)) return;
+    screen.history.push(screen.layout);
+    screen.layout = layout;
+    render();
+  }
+
+  function hideItem(id) {
+    if (editing && !gesture) commit({ ...screen.layout, [id]: null });
+  }
+
+  function cancelHold() {
+    clearTimeout(press?.timer);
+    press = null;
+  }
+
+  function waitForHold(event, item) {
+    if (event.target.closest("input, textarea, select, [contenteditable]")) return;
+    cancelHold();
+    const timer = setTimeout(() => {
+      press = null;
+      editing = true;
+      render();
+      begin(event, item, false);
+    }, 470);
+    press = { timer, pointer: event.pointerId, x: event.clientX, y: event.clientY };
+  }
+
+  function begin(event, item, resizing) {
+    const css = getComputedStyle(screen.root);
+    const rect = screen.layout[item.id];
+    const bounds = item.frame.getBoundingClientRect();
+    const stepX = (bounds.width + parseFloat(css.columnGap)) / rect[2];
+    const stepY = screen.row + parseFloat(css.rowGap);
+    item.frame.setPointerCapture(event.pointerId);
+    item.frame.classList.add("pe-held");
+    gesture = {
+      item, resizing, stepX, stepY, pointer: event.pointerId,
+      x: event.clientX, y: event.clientY, draft: screen.layout
+    };
+  }
+
+  function drag(event) {
+    if (event.pointerId === press?.pointer &&
+        Math.hypot(event.clientX - press.x, event.clientY - press.y) > 8) cancelHold();
+    if (event.pointerId !== gesture?.pointer) return;
+    const { item, resizing, stepX, stepY, x, y } = gesture;
+    const dx = event.clientX - x;
+    const dy = event.clientY - y;
+    const original = screen.layout[item.id];
+    const rect = changeRect(item, resizing, Math.round(dx / stepX), Math.round(dy / stepY));
+    const previous = gesture.draft[item.id];
+    if (rect.some((value, i) => value !== previous[i])) {
+      gesture.draft = rearrange(item.id, rect);
+      paint(gesture.draft);
+    }
+    if (resizing) return;
+
+    place(target, rect);
+    target.hidden = false;
+    place(item.frame, original);
+    const left = clamp(dx, (1 - original[0]) * stepX, (screen.columns + 1 - original[0] - original[2]) * stepX);
+    const top = clamp(dy, (1 - original[1]) * stepY, (bottom(screen.layout) + 1 - original[1]) * stepY);
+    item.frame.style.transform = "translate(" + left + "px," + top + "px)";
+  }
+
+  function finish(accept) {
+    cancelHold();
+    if (!gesture) return;
+    const { item, draft, pointer } = gesture;
+    gesture = null;
+    target.hidden = true;
+    item.frame.style.transform = "";
+    item.frame.classList.remove("pe-held");
+    if (item.frame.hasPointerCapture(pointer)) item.frame.releasePointerCapture(pointer);
+    if (accept) commit(draft);
+    paint(screen.layout);
+  }
+
+  // Keep the selected text available when the embedding frame denies clipboard access.
+  async function copyLayout() {
+    const snapshot = JSON.stringify({
+      preview: screen.id,
+      columns: screen.columns,
+      items: screen.layout
+    });
+    text.value = snapshot;
+    text.hidden = false;
+    text.focus({ preventScroll: true });
+    text.select();
+    let copied = false;
+    try {
+      copied = document.execCommand("copy");
+    } catch {}
+    if (!copied && navigator.clipboard) {
+      try {
+        await navigator.clipboard.writeText(snapshot);
+        copied = true;
+      } catch {}
+    }
+    if (text.value !== snapshot || text.hidden) return;
+    if (copied) {
+      text.hidden = true;
+      copy.focus({ preventScroll: true });
+      help.textContent = "Layout copiado. Cole na conversa para continuar.";
+    } else {
+      help.textContent = "Copie o texto selecionado e cole na conversa.";
+      text.select();
+    }
+  }
+
+  function start() {
+    const views = Array.from(document.querySelectorAll("#pe-source > [data-preview]"), readView);
+    if (!views.length || new Set(views.map(view => view.id)).size !== views.length) {
+      throw new Error("Dê um identificador único a cada tela.");
+    }
+    const saved = options.layout;
+    if (saved) {
+      const view = views.find(entry => entry.id === saved.preview);
+      if (!view || view.columns !== saved.columns) {
+        throw new Error("Confira a tela e o número de colunas do layout copiado.");
+      }
+      validate(view, saved.items);
+      view.layout = saved.items;
+    }
+    for (const view of views) variants.add(new Option(view.title, view.id));
+    variants.hidden = views.length === 1;
+    element("pe-title").hidden = !variants.hidden;
+    element("pe-title").textContent = views[0].title;
+
+    function choose(id) {
+      if (screen) finish(false);
+      screen = views.find(entry => entry.id === id);
+      for (const view of views) view.root.hidden = view !== screen;
+      variants.value = screen.id;
+      screen.root.append(target);
+      render();
+    }
+    variants.onchange = () => choose(variants.value);
+    mode.onclick = () => {
+      finish(false);
+      editing = !editing;
+      render();
+    };
+    undo.onclick = () => {
+      finish(false);
+      if (screen.history.length) screen.layout = screen.history.pop();
+      render();
+    };
+    copy.onclick = copyLayout;
+    text.onclick = () => text.select();
+
+    window.addEventListener("pointermove", drag);
+    // A hold can start in view mode, before the browser saw touch-action: none.
+    editor.addEventListener("touchmove", event => {
+      if (gesture && event.cancelable) event.preventDefault();
+    }, { passive: false });
+    window.addEventListener("pointerup", event => {
+      if (press?.pointer === event.pointerId) cancelHold();
+      if (gesture?.pointer !== event.pointerId) return;
+      drag(event);
+      finish(true);
+    });
+    window.addEventListener("pointercancel", event => {
+      if (event.pointerId === press?.pointer || event.pointerId === gesture?.pointer) finish(false);
+    });
+    window.addEventListener("lostpointercapture", event => {
+      if (event.pointerId === gesture?.pointer && event.target === gesture.item.frame) finish(false);
+    });
+    window.addEventListener("blur", () => finish(false));
+    window.addEventListener("keydown", event => {
+      if (editing && event.key === "Escape") {
+        if (gesture) finish(false);
+        else mode.click();
+      }
+    });
+    editor.addEventListener("contextmenu", event => {
+      if ((editing || press) && event.target.closest(".pe-frame")) event.preventDefault();
+    });
+    choose(saved?.preview || views[0].id);
+  }
+
+  try {
+    start();
+  } catch (error) {
+    help.setAttribute("role", "alert");
+    help.textContent = error.message;
+    element("pe-source").hidden = true;
+    editor.querySelector(".pe-bar").hidden = true;
+    console.error(error);
+  }
+})();
+</script>
+</body>
+</html>
